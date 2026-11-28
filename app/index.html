@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#23262b">
+<title>CartaX · Conta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Mesmo chão do protótipo: asfalto, tinta da estrada e as cores dos sinais. Tema escuro único, por opção. */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --asphalt:#23262b; --asphalt-2:#2d3137; --asphalt-3:#3a3f46;
+  --paint:#ece8dc; --muted:#a3a8af;
+  --sign:#1f63b8; --sign-hi:#5b9be6;
+  --red:#d63d2f; --red-hi:#ff8a7e; --amber:#f2b634; --ok:#44a96d;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0}
+body{background:var(--asphalt);color:var(--paint);font-family:var(--body);font-size:16px;line-height:1.45}
+[hidden]{display:none!important}
+.app{max-width:440px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:16px;padding:12px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px))}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:32px;line-height:1.05}
+h2{font-size:24px;line-height:1.1}
+p{margin:0}
+a{color:var(--sign-hi)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px}
+.brand{font-family:var(--display);font-weight:800;font-size:30px;letter-spacing:.02em;display:flex;align-items:center;gap:8px;color:var(--paint);text-decoration:none}
+.brand b{background:var(--sign);color:#fff;padding:0 7px;border-radius:4px}
+.modo{font-size:13px;color:#1b1b1b;background:var(--amber);border-radius:8px;padding:8px 12px}
+.label{font-family:var(--display);text-transform:uppercase;letter-spacing:.08em;font-size:13px;color:var(--muted);font-weight:600}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.card{background:var(--asphalt-2);border-radius:12px;padding:16px;display:grid;gap:12px}
+.ecra{display:grid;gap:16px}
+form{display:grid;gap:14px}
+.campo{display:grid;gap:6px}
+.campo label{font-weight:700}
+input[type=email],input[type=password],input[type=text]{font:inherit;color:var(--paint);background:var(--asphalt);border:2px solid var(--asphalt-3);border-radius:10px;padding:12px;width:100%}
+input:focus-visible{outline:none;border-color:var(--sign-hi)}
+input[aria-invalid=true]{border-color:var(--red-hi)}
+.codigo{font-family:var(--display);font-size:32px;letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums}
+.erro{color:var(--red-hi);font-size:14px}
+.erro:empty{display:none}
+.check{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start}
+.check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--sign)}
+button{font:inherit;cursor:pointer}
+.bt{border:0;border-radius:12px;padding:14px 16px;font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.02em;width:100%}
+.bt.pri{background:var(--sign);color:#fff}
+.bt.pri:hover{background:#2771cc}
+.bt.sec{background:var(--asphalt-3);color:var(--paint)}
+.bt.mau{background:transparent;color:var(--red-hi);border:2px solid var(--asphalt-3)}
+.bt:disabled{opacity:.55;cursor:progress}
+.bt:focus-visible,.link:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.link{background:none;border:0;padding:4px 0;color:var(--sign-hi);text-decoration:underline;text-underline-offset:3px}
+.linha{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.selo{display:inline-block;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.04em;border-radius:6px;padding:2px 8px}
+.selo.gratis{background:var(--amber);color:#1b1b1b}
+.selo.escola{background:var(--ok);color:#0d2416}
+.selo.equipa{background:var(--sign);color:#fff}
+.passos{margin:0;padding-left:22px;display:grid;gap:8px}
+.qr{background:#fff;border-radius:10px;padding:12px;justify-self:center;width:220px;height:220px;display:grid;place-items:center}
+.qr img{width:196px;height:196px;image-rendering:pixelated}
+.segredo{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;background:var(--asphalt);border-radius:8px;padding:10px;word-break:break-all;text-align:center;letter-spacing:.05em}
+.lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lista li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--asphalt);border-radius:10px;padding:10px 12px}
+.aviso{border-left:4px solid var(--amber);padding:4px 0 4px 12px;color:var(--muted);font-size:14px}
+.aviso-ok{border-left-color:var(--ok)}
+.dev{border:2px dashed var(--asphalt-3);border-radius:12px;padding:14px;display:grid;gap:10px}
+.dev .bt{font-size:17px;padding:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="../">Carta<b>X</b></a>
+    <button class="link" id="ir-conta" hidden>A minha conta</button>
+  </header>
+  <p class="modo" id="aviso-modo" hidden>Modo local: as contas ficam só neste browser. Serve para testar; ainda não há servidor.</p>
+
+  <main id="ecras" aria-live="polite">
+    <p id="ecra-carregar" class="muted">A carregar…</p>
+
+    <!-- Entrar -->
+    <section class="ecra" id="ecra-entrar" hidden>
+      <div><h1>Entrar</h1><p class="muted">Continua de onde ficaste.</p></div>
+      <form id="f-entrar" novalidate>
+        <div class="campo"><label for="e-email">Email</label><input id="e-email" type="email" autocomplete="email" required></div>
+        <div class="campo"><label for="e-pass">Password</label><input id="e-pass" type="password" autocomplete="current-password" required></div>
+        <p class="erro" id="e-erro" role="alert"></p>
+        <button class="bt pri" type="submit">Entrar</button>
+      </form>
+      <div class="linha"><button class="link" data-ir="registar">Criar conta</button><button class="link" data-ir="recuperar">Esqueci-me da password</button></div>
+    </section>
+
+    <!-- Criar conta -->
+    <section class="ecra" id="ecra-registar" hidden>
+      <div><h1>Criar conta</h1><p class="muted">Grátis. Só pedimos o essencial: email, uma alcunha e a tua idade.</p></div>
+      <form id="f-registar" novalidate>
+        <div class="campo"><label for="r-alcunha">Alcunha</label><input id="r-alcunha" type="text" autocomplete="nickname" maxlength="30" aria-describedby="r-alcunha-ajuda"><p class="muted small" id="r-alcunha-ajuda">É o nome que aparece na app. Não precisa de ser o verdadeiro.</p><p class="erro" data-erro="alcunha"></p></div>
+        <div class="campo"><label for="r-email">Email</label><input id="r-email" type="email" autocomplete="email"><p class="erro" data-erro="email"></p></div>
+        <div class="campo"><label for="r-pass">Password</label><input id="r-pass" type="password" autocomplete="new-password" aria-describedby="r-pass-ajuda"><p class="muted small" id="r-pass-ajuda">Pelo menos 8 caracteres, com letras e números.</p><p class="erro" data-erro="password"></p></div>
+        <div class="check"><input id="r-16" type="checkbox"><label for="r-16">Tenho 16 anos ou mais.</label></div>
+        <p class="erro" data-erro="declara16"></p>
+        <div class="check"><input id="r-termos" type="checkbox"><label for="r-termos">Aceito os termos de utilização e a política de privacidade. <span class="muted small">(Versão em preparação; vai ser revista por um jurista antes do lançamento.)</span></label></div>
+        <p class="erro" data-erro="aceitaTermos"></p>
+        <p class="aviso">A CartaX é treino entre aulas: complementa a escola de condução e não a substitui.</p>
+        <p class="erro" id="r-erro" role="alert"></p>
+        <button class="bt pri" type="submit">Criar conta</button>
+      </form>
+      <button class="link" data-ir="entrar">Já tenho conta</button>
+    </section>
+
+    <!-- Confirmar email -->
+    <section class="ecra" id="ecra-confirmar-email" hidden>
+      <h1>Confirma o teu email</h1>
+      <p>Enviámos um link para <b id="ce-email"></b>. Abre-o para ativar a conta e depois volta aqui para entrar.</p>
+      <p class="muted small">Não chegou? Vê a pasta de spam.</p>
+      <button class="bt sec" data-ir="entrar">Ir para Entrar</button>
+    </section>
+
+    <!-- Recuperar password -->
+    <section class="ecra" id="ecra-recuperar" hidden>
+      <div><h1>Recuperar a password</h1><p class="muted">Enviamos-te um link para escolheres uma password nova.</p></div>
+      <form id="f-recuperar" novalidate>
+        <div class="campo"><label for="rc-email">Email</label><input id="rc-email" type="email" autocomplete="email"></div>
+        <p class="erro" id="rc-erro" role="alert"></p>
+        <p class="aviso aviso-ok" id="rc-ok" hidden></p>
+        <button class="bt pri" type="submit">Enviar o link</button>
+      </form>
+      <button class="link" data-ir="entrar">Voltar a Entrar</button>
+    </section>
+
+    <!-- Nova password (depois do link) -->
+    <section class="ecra" id="ecra-nova-password" hidden>
+      <h1>Password nova</h1>
+      <form id="f-nova" novalidate>
+        <div class="campo"><label for="np-pass">Password nova</label><input id="np-pass" type="password" autocomplete="new-password"><p class="muted small">Pelo menos 8 caracteres, com letras e números.</p></div>
+        <p class="erro" id="np-erro" role="alert"></p>
+        <button class="bt pri" type="submit">Guardar</button>
+      </form>
+    </section>
+
+    <!-- Completar perfil (por exemplo, depois de entrar com o Google) -->
+    <section class="ecra" id="ecra-completar" hidden>
+      <div><h1>Falta só isto</h1><p class="muted">Antes de continuar, confirma a tua idade e os termos.</p></div>
+      <form id="f-completar" novalidate>
+        <div class="campo"><label for="cp-alcunha">Alcunha</label><input id="cp-alcunha" type="text" maxlength="30"></div>
+        <div class="check"><input id="cp-16" type="checkbox"><label for="cp-16">Tenho 16 anos ou mais.</label></div>
+        <div class="check"><input id="cp-termos" type="checkbox"><label for="cp-termos">Aceito os termos de utilização e a política de privacidade.</label></div>
+        <p class="erro" id="cp-erro" role="alert"></p>
+        <button class="bt pri" type="submit">Continuar</button>
+      </form>
+    </section>
+
+    <!-- Registar a app autenticadora -->
+    <section class="ecra" id="ecra-mfa-inscrever" hidden>
+      <div>
+        <p class="label" id="mi-etiqueta">Verificação em dois passos</p>
+        <h1 id="mi-titulo">Protege a tua conta</h1>
+        <p class="muted" id="mi-porque"></p>
+      </div>
+      <ol class="passos">
+        <li>Instala no telemóvel uma app autenticadora, como o Google Authenticator ou o Microsoft Authenticator.</li>
+        <li>Na app, escolhe adicionar conta e lê este código QR.</li>
+      </ol>
+      <div class="qr"><img id="mi-qr" alt="Código QR para a app autenticadora"></div>
+      <details class="small">
+        <summary>Não consegues ler o código? Escreve esta chave na app</summary>
+        <p class="segredo" id="mi-segredo"></p>
+      </details>
+      <form id="f-mfa-inscrever" novalidate>
+        <div class="campo"><label for="mi-codigo">3. Escreve o código de 6 dígitos que a app mostra</label>
+          <input id="mi-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></div>
+        <p class="erro" id="mi-erro" role="alert"></p>
+        <button class="bt pri" type="submit">Confirmar</button>
+      </form>
+      <button class="bt sec" id="mi-depois">Agora não</button>
+      <button class="link" id="mi-sair" hidden>Sair</button>
+    </section>
+
+    <!-- Confirmar com o código -->
+    <section class="ecra" id="ecra-mfa-confirmar" hidden>
+      <div><p class="label">Verificação em dois passos</p><h1>Código da app autenticadora</h1><p class="muted">Abre a app autenticadora no telemóvel e escreve o código de 6 dígitos da CartaX.</p></div>
+      <form id="f-mfa-confirmar" novalidate>
+        <div class="campo"><label for="mc-codigo">Código</label>
+          <input id="mc-codigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></div>
+        <p class="erro" id="mc-erro" role="alert"></p>
+        <button class="bt pri" type="submit">Confirmar</button>
+      </form>
+      <p class="muted small">Perdeste o telemóvel? Fala com a tua escola ou escreve para skyxlee.eunice.lee@gmail.com; depois de confirmarmos quem és, a verificação é reiniciada.</p>
+      <button class="link" data-acao="sair">Sair</button>
+    </section>
+
+    <!-- Início -->
+    <section class="ecra" id="ecra-inicio" hidden>
+      <div>
+        <p class="label">A tua conta</p>
+        <h1>Olá, <span id="in-alcunha"></span></h1>
+      </div>
+      <div class="card" id="in-versao"></div>
+      <div class="card" id="in-equipa" hidden></div>
+      <div class="card">
+        <h2>O teu percurso</h2>
+        <p class="muted">Por agora, o percurso abre o protótipo; o progresso ainda fica só neste aparelho. No próximo passo do desenvolvimento passa a ficar guardado na tua conta, com as perguntas aprovadas pelos instrutores.</p>
+        <a class="bt pri" href="../" style="text-align:center;text-decoration:none">Abrir o percurso</a>
+      </div>
+      <p class="aviso">A CartaX é treino entre aulas: complementa a escola de condução e não a substitui.</p>
+    </section>
+
+    <!-- Conta -->
+    <section class="ecra" id="ecra-conta" hidden>
+      <div class="linha"><h1>A minha conta</h1><button class="link" data-ir="inicio">Voltar</button></div>
+      <div class="card">
+        <form id="f-perfil" novalidate>
+          <div class="campo"><label for="ct-alcunha">Alcunha</label><input id="ct-alcunha" type="text" maxlength="30"></div>
+          <div class="campo" id="ct-licenca-campo" hidden>
+            <label for="ct-licenca">N.º da licença de instrutor</label>
+            <input id="ct-licenca" type="text" autocomplete="off">
+            <p class="muted small" id="ct-licenca-estado"></p>
+          </div>
+          <p class="muted small">Email: <span id="ct-email"></span></p>
+          <p class="erro" id="ct-erro" role="alert"></p>
+          <p class="aviso aviso-ok" id="ct-ok" hidden>Guardado.</p>
+          <button class="bt sec" type="submit">Guardar</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Verificação em dois passos</h2>
+        <p class="muted small" id="ct-mfa-texto"></p>
+        <ul class="lista" id="ct-fatores"></ul>
+        <p class="erro" id="ct-mfa-erro" role="alert"></p>
+        <button class="bt sec" id="ct-mfa-adicionar"></button>
+      </div>
+      <button class="bt mau" data-acao="sair">Sair</button>
+      <div class="dev" id="ct-dev" hidden>
+        <p class="label">Modo local · para testar</p>
+        <p class="muted small">Simula os tipos de conta sem servidor. No Supabase, isto acontece pelos convites da escola.</p>
+        <button class="bt sec" data-demo="tornarInstrutor">Tornar-me instrutor da escola de demonstração</button>
+        <button class="bt sec" data-demo="associarEscola">Associar-me como aluno à escola de demonstração</button>
+        <button class="bt sec" data-demo="voltarAluno">Voltar a aluno sem escola</button>
+        <button class="bt mau" data-demo="limpar">Apagar todas as contas locais</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="config.js"></script>
+<script src="totp.js"></script>
+<script src="dados-local.js"></script>
+<script src="dados-supabase.js"></script>
+<script src="dados.js"></script>
+<script src="vendor/qrcode-generator-2.0.4.js"></script>
+<script>
+(function () {
+  "use strict";
+  const D = window.CartaXDados;
+  const $ = (id) => document.getElementById(id);
+  let dados = null, sessao = null, inscricao = null, mfaOpcional = false;
+
+  const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "conta"];
+  function mostrar(nome) {
+    for (const e of ECRAS) $("ecra-" + e).hidden = e !== nome;
+    $("ir-conta").hidden = !(sessao && (nome === "inicio"));
+    const primeiro = $("ecra-" + nome).querySelector("input, h1");
+    if (primeiro && primeiro.tagName === "INPUT") setTimeout(() => primeiro.focus(), 0);
+    window.scrollTo(0, 0);
+  }
+
+  // Envia um formulário com o botão desativado enquanto espera.
+  async function aEnviar(form, f) {
+    const bt = form.querySelector("button[type=submit]");
+    bt.disabled = true;
+    try { await f(); } finally { bt.disabled = false; }
+  }
+
+  // Decide o ecrã a partir do estado da sessão.
+  async function atualizar() {
+    sessao = await dados.sessao();
+    if (!sessao) return mostrar(location.hash === "#criar-conta" ? "registar" : "entrar");
+    if (location.hash === "#nova-password") return mostrar("nova-password");
+    if (D.perfilPorCompletar(sessao)) { $("cp-alcunha").value = sessao.perfil.alcunha || ""; return mostrar("completar"); }
+    const sf = D.segundoFator(sessao);
+    if (sf === "confirmar") { $("mc-codigo").value = ""; $("mc-erro").textContent = ""; return mostrar("mfa-confirmar"); }
+    if (sf === "inscrever") return iniciarInscricao(false);
+    pintarInicio();
+    mostrar("inicio");
+  }
+
+  function pintarInicio() {
+    $("in-alcunha").textContent = sessao.perfil.alcunha;
+    const v = D.versao(sessao);
+    $("in-versao").innerHTML = v === "escola"
+      ? '<p><span class="selo escola">Versão para escolas</span></p><p>Estás associado à <b></b>. Tens acesso a tudo, sem limites e sem publicidade.</p>'
+      : '<p><span class="selo gratis">Versão grátis</span></p><p>Tens acesso às lições e ao exame. O simulador e as missões de perigo têm um limite por dia. Se te associares a uma escola parceira, os limites desaparecem.</p><p class="muted small">Associar-te a uma escola com o código de convite: em breve.</p>';
+    if (v === "escola") $("in-versao").querySelector("b").textContent = sessao.escolaAluno.nome;
+    const eq = $("in-equipa");
+    eq.hidden = !D.eEquipa(sessao);
+    // Uma conta só de equipa não é aluno: não mostra a versão grátis.
+    $("in-versao").hidden = !eq.hidden && v === "gratis";
+    if (!eq.hidden) {
+      eq.innerHTML = '<p><span class="selo equipa">Equipa</span></p><ul class="lista"></ul><p class="muted small">A revisão das perguntas com login é o próximo passo do desenvolvimento.</p>';
+      for (const p of sessao.papeis) {
+        const li = document.createElement("li");
+        const NOMES = { admin: "Administrador", secretaria: "Secretaria", instrutor: "Instrutor", revisor: "Revisor" };
+        li.textContent = (p.nomeEscola || "Escola") + " · " + (NOMES[p.perfil] || p.perfil);
+        eq.querySelector("ul").appendChild(li);
+      }
+    }
+  }
+
+  // ---------- Entrar, registar, recuperar ----------
+  $("f-entrar").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    $("e-erro").textContent = "";
+    const r = await dados.entrar({ email: $("e-email").value, password: $("e-pass").value });
+    if (r.erro) { $("e-erro").textContent = r.erro; return; }
+    $("e-pass").value = "";
+    await atualizar();
+  }); });
+
+  $("f-registar").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    const v = { email: $("r-email").value, password: $("r-pass").value, alcunha: $("r-alcunha").value,
+                declara16: $("r-16").checked, aceitaTermos: $("r-termos").checked, versaoTermos: D.VERSAO_TERMOS };
+    const erros = D.validarRegisto(v);
+    document.querySelectorAll("#f-registar [data-erro]").forEach((p) => { p.textContent = erros[p.dataset.erro] || ""; });
+    for (const [campo, id] of [["alcunha", "r-alcunha"], ["email", "r-email"], ["password", "r-pass"]]) $(id).setAttribute("aria-invalid", erros[campo] ? "true" : "false");
+    $("r-erro").textContent = "";
+    if (Object.keys(erros).length) return;
+    const r = await dados.registar(v);
+    if (r.erro) { $("r-erro").textContent = r.erro; return; }
+    $("r-pass").value = "";
+    if (r.confirmarEmail) { $("ce-email").textContent = v.email.trim(); return mostrar("confirmar-email"); }
+    await atualizar();
+  }); });
+
+  $("f-recuperar").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    $("rc-erro").textContent = ""; $("rc-ok").hidden = true;
+    const email = $("rc-email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("rc-erro").textContent = "Escreve um email válido."; return; }
+    const r = await dados.recuperarPassword(email);
+    if (r.erro) { $("rc-erro").textContent = r.erro; return; }
+    $("rc-ok").textContent = r.aviso || "Se existir uma conta com este email, enviámos-te um link. Vê também a pasta de spam.";
+    $("rc-ok").hidden = false;
+  }); });
+
+  $("f-nova").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    const p = $("np-pass").value;
+    if (p.length < 8 || !/[A-Za-z]/.test(p) || !/\d/.test(p)) { $("np-erro").textContent = "Usa pelo menos 8 caracteres, com letras e números."; return; }
+    const r = await dados.novaPassword(p);
+    if (r.erro) { $("np-erro").textContent = r.erro; return; }
+    history.replaceState(null, "", location.pathname);
+    await atualizar();
+  }); });
+
+  $("f-completar").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    const a = $("cp-alcunha").value.trim();
+    if (a.length < 2) { $("cp-erro").textContent = "Escolhe uma alcunha entre 2 e 30 caracteres."; return; }
+    if (!$("cp-16").checked) { $("cp-erro").textContent = "A CartaX é para quem tem 16 anos ou mais."; return; }
+    if (!$("cp-termos").checked) { $("cp-erro").textContent = "Para continuar, aceita os termos de utilização."; return; }
+    const r = await dados.alterarPerfil({ alcunha: a, declara_16_anos: true, aceitou_termos_em: new Date().toISOString(), versao_termos: D.VERSAO_TERMOS });
+    if (r.erro) { $("cp-erro").textContent = r.erro; return; }
+    await atualizar();
+  }); });
+
+  // ---------- Segundo fator ----------
+  async function iniciarInscricao(opcional) {
+    mfaOpcional = opcional;
+    $("mi-erro").textContent = ""; $("mi-codigo").value = "";
+    $("mi-titulo").textContent = opcional ? "Adicionar um dispositivo" : "Protege a tua conta";
+    $("mi-porque").textContent = opcional
+      ? "Além da password, vais precisar de um código do telemóvel para entrar. Assim ninguém entra só com a tua password."
+      : "Como fazes parte da equipa de uma escola, vês dados de alunos e podes aprovar perguntas. Por isso, além da password, a CartaX pede um código do telemóvel. Só tens de fazer isto uma vez.";
+    $("mi-depois").hidden = !opcional;
+    $("mi-sair").hidden = opcional;
+    inscricao = await dados.mfaInscrever("App autenticadora");
+    if (inscricao.erro) { $("mi-erro").textContent = inscricao.erro; mostrar("mfa-inscrever"); return; }
+    let qr = inscricao.qr;
+    if (!qr && window.qrcode) { const q = window.qrcode(0, "M"); q.addData(inscricao.uri); q.make(); qr = q.createDataURL(6, 2); }
+    $("mi-qr").src = qr || "";
+    $("mi-segredo").textContent = inscricao.segredo.match(/.{1,4}/g).join(" ");
+    mostrar("mfa-inscrever");
+  }
+
+  $("f-mfa-inscrever").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    $("mi-erro").textContent = "";
+    const r = await dados.mfaVerificar(inscricao.id, $("mi-codigo").value);
+    if (r.erro) { $("mi-erro").textContent = r.erro; return; }
+    inscricao = null;
+    await atualizar();
+  }); });
+  $("mi-depois").addEventListener("click", async () => {
+    if (inscricao && inscricao.id) await dados.mfaRemover(inscricao.id);
+    inscricao = null;
+    await abrirConta();
+  });
+
+  // Com mais de um dispositivo, experimenta o código em cada um.
+  $("f-mfa-confirmar").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    $("mc-erro").textContent = "";
+    let r = { erro: "Não há nenhuma app autenticadora registada." };
+    for (const f of sessao.fatores) { r = await dados.mfaVerificar(f.id, $("mc-codigo").value); if (!r.erro) break; }
+    if (r.erro) { $("mc-erro").textContent = r.erro; return; }
+    await atualizar();
+  }); });
+
+  // ---------- Conta ----------
+  async function abrirConta() {
+    sessao = await dados.sessao();
+    if (!sessao) return atualizar();
+    $("ct-alcunha").value = sessao.perfil.alcunha || "";
+    $("ct-email").textContent = sessao.email;
+    $("ct-ok").hidden = true; $("ct-erro").textContent = ""; $("ct-mfa-erro").textContent = "";
+    const equipa = D.eEquipa(sessao);
+    $("ct-licenca-campo").hidden = !equipa;
+    $("ct-licenca").value = sessao.perfil.licenca_instrutor || "";
+    $("ct-licenca-estado").textContent = sessao.perfil.revisor_certificado
+      ? "Confirmada pela escola. Podes aprovar perguntas."
+      : "Por confirmar. Depois de a indicares, o administrador da tua escola confirma-a e passas a poder aprovar perguntas.";
+    const n = sessao.fatores.length;
+    $("ct-mfa-texto").textContent = equipa
+      ? "Obrigatória para a equipa das escolas. Podes registar um segundo dispositivo, para o caso de perderes o telemóvel."
+      : n ? "Ativa. Ao entrar, pedimos também um código da app autenticadora." : "Opcional. Além da password, pede um código do telemóvel ao entrar.";
+    const ul = $("ct-fatores"); ul.innerHTML = "";
+    for (const f of sessao.fatores) {
+      const li = document.createElement("li");
+      const s = document.createElement("span"); s.textContent = f.nome; li.appendChild(s);
+      const b = document.createElement("button"); b.className = "link"; b.textContent = "Remover";
+      b.disabled = equipa && n === 1;
+      if (b.disabled) b.title = "A equipa tem de manter pelo menos um dispositivo.";
+      b.addEventListener("click", async () => {
+        const r = await dados.mfaRemover(f.id);
+        if (r.erro) { $("ct-mfa-erro").textContent = r.erro; return; }
+        await abrirConta();
+      });
+      li.appendChild(b); ul.appendChild(li);
+    }
+    $("ct-mfa-adicionar").textContent = n ? "Adicionar outro dispositivo" : "Ativar a verificação em dois passos";
+    $("ct-dev").hidden = !dados.demo;
+    mostrar("conta");
+  }
+
+  $("f-perfil").addEventListener("submit", (ev) => { ev.preventDefault(); aEnviar(ev.target, async () => {
+    $("ct-erro").textContent = ""; $("ct-ok").hidden = true;
+    const a = $("ct-alcunha").value.trim();
+    if (a.length < 2) { $("ct-erro").textContent = "Escolhe uma alcunha entre 2 e 30 caracteres."; return; }
+    const campos = { alcunha: a };
+    if (D.eEquipa(sessao)) campos.licenca_instrutor = $("ct-licenca").value.trim() || null;
+    const r = await dados.alterarPerfil(campos);
+    if (r.erro) { $("ct-erro").textContent = r.erro; return; }
+    await abrirConta(); $("ct-ok").hidden = false;
+  }); });
+
+  $("ct-mfa-adicionar").addEventListener("click", () => iniciarInscricao(true));
+  $("ir-conta").addEventListener("click", abrirConta);
+
+  document.addEventListener("click", async (ev) => {
+    const ir = ev.target.closest("[data-ir]");
+    if (ir) { if (ir.dataset.ir === "inicio") return atualizar(); return mostrar(ir.dataset.ir); }
+    const acao = ev.target.closest("[data-acao=sair], #mi-sair");
+    if (acao) { await dados.sair(); sessao = null; return mostrar("entrar"); }
+    const demo = ev.target.closest("[data-demo]");
+    if (demo && dados.demo) { await dados.demo[demo.dataset.demo](); return atualizar(); }
+  });
+
+  // ---------- Arranque ----------
+  async function arrancar() {
+    dados = D.criar();
+    $("aviso-modo").hidden = dados.modo !== "local";
+    dados.aoMudar((evento) => {
+      if (evento === "PASSWORD_RECOVERY") { history.replaceState(null, "", location.pathname + "#nova-password"); mostrar("nova-password"); }
+    });
+    await atualizar();
+  }
+
+  const cfg = window.CARTAX_CONFIG || {};
+  if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+    const s = document.createElement("script");
+    s.src = "vendor/supabase-2.119.0.js";
+    s.onload = arrancar;
+    s.onerror = () => { $("ecra-carregar").textContent = "Não foi possível ligar ao servidor. Verifica a ligação à internet e recarrega a página."; };
+    document.head.appendChild(s);
+  } else {
+    arrancar();
+  }
+})();
+</script>
+</body>
+</html>

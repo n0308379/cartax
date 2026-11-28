@@ -1,19 +1,9 @@
-const { PGlite } = require("@electric-sql/pglite");
-const fs = require("fs");
+// Regras de acesso à atividade dos alunos e ao conteúdo (0001), com as alterações da 0002.
+const { criarBase, relatorio } = require("./base");
 (async () => {
-  const db = new PGlite();
-  // simulação mínima do esquema auth do Supabase
-  await db.exec(`
-    create schema auth;
-    create table auth.users (id uuid primary key);
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    create role authenticated;
-  `);
-  await db.exec(fs.readFileSync(__dirname + "/../migrations/0001_inicial.sql", "utf8"));
-  await db.exec(`grant usage on schema public, auth to authenticated; grant select, insert on all tables in schema public to authenticated; grant execute on all functions in schema public, auth to authenticated;`);
+  const { db, como, criarUtilizador } = await criarBase();
   const U = { aluno: "00000000-0000-0000-0000-000000000001", outro: "00000000-0000-0000-0000-000000000002", instr: "00000000-0000-0000-0000-000000000003", sec: "00000000-0000-0000-0000-000000000004", admin: "00000000-0000-0000-0000-000000000005", instr2: "00000000-0000-0000-0000-000000000006" };
-  for (const id of Object.values(U)) await db.query("insert into auth.users values ($1)", [id]);
-  await db.query("insert into profiles (id, alcunha) select id, 'u' from auth.users");
+  for (const id of Object.values(U)) await criarUtilizador(id);
   const esc = (await db.query("insert into schools (nome, nipc, estado) values ('Escola A', '500000000', 'ativa') returning id")).rows[0].id;
   await db.query("insert into school_members values ($1,$2,'instrutor',true),($1,$3,'secretaria',true),($1,$4,'admin',true),($1,$5,'instrutor',true)", [esc, U.instr, U.sec, U.admin, U.instr2]);
   await db.query("insert into instructor_students values ($1,$2,$3)", [esc, U.instr, U.aluno]);
@@ -21,13 +11,6 @@ const fs = require("fs");
   await db.query("insert into lesson_sessions (student_id, inicio) values ($1, now() - interval '10 days'), ($1, now() - interval '1 hour')", [U.aluno]);
   await db.query("insert into enrollments (student_id, school_id, estado, aceite_em) values ($1, $2, 'ativa', now() - interval '2 days')", [U.aluno, esc]);
 
-  async function como(user, sql, params) {
-    await db.exec("set role authenticated");
-    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user]);
-    try { return (await db.query(sql, params)).rows; }
-    catch (e) { return "ERRO: " + e.message; }
-    finally { await db.exec("reset role"); }
-  }
   const conta = async (u) => { const r = await como(u, "select count(*)::int n from lesson_sessions"); return typeof r === "string" ? r : r[0].n; };
   const res = [];
   res.push(["aluno vê as suas 2 sessões", await conta(U.aluno), 2]);
@@ -59,6 +42,5 @@ const fs = require("fs");
   let duas = "ok"; try { await db.query("insert into options (version_id, ordem, texto, correta) values ($1,1,'a',true),($1,2,'b',true)", [qv]); } catch (e) { duas = "recusado"; }
   res.push(["duas opções corretas são recusadas", duas, "recusado"]);
   res.push(["pergunta base publicada é visível a qualquer aluno", (await como(U.outro, "select count(*)::int n from question_versions"))[0].n, 1]);
-  let ok = 0; for (const [n, got, exp] of res) { const p = JSON.stringify(got) === JSON.stringify(exp); if (p) ok++; console.log((p ? "OK  " : "FALHA") + " " + n + " (obtido " + JSON.stringify(got) + ")"); }
-  console.log(ok + "/" + res.length + " testes passaram");
+  relatorio(res);
 })();
