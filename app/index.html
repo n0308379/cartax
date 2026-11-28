@@ -467,17 +467,30 @@ button{font:inherit;cursor:pointer}
   });
 
   // ---------- Arranque ----------
+  const falhaArranque = (msg) => { $("ecra-carregar").textContent = msg; $("ecra-carregar").className = "erro"; mostrar("carregar"); };
+
+  // ?modo=local força o modo local (contas no browser), mesmo com o Supabase configurado. Serve para testar.
+  const forcarLocal = new URLSearchParams(location.search).get("modo") === "local";
+
   async function arrancar() {
-    dados = D.criar();
+    dados = D.criar(forcarLocal ? {} : undefined);
     $("aviso-modo").hidden = dados.modo !== "local";
-    dados.aoMudar((evento) => {
-      if (evento === "PASSWORD_RECOVERY") { history.replaceState(null, "", location.pathname + "#nova-password"); mostrar("nova-password"); }
-    });
-    await atualizar();
+    try {
+      // Sem resposta em 15 s, avisa em vez de ficar a carregar para sempre.
+      const base = await Promise.race([dados.verificarBase(), new Promise((ok) => setTimeout(() => ok({
+        erro: "O servidor não está a responder. Verifica a ligação à internet e recarrega a página." }), 15000))]);
+      if (base.erro) return falhaArranque(base.erro);
+      dados.aoMudar((evento) => {
+        if (evento === "PASSWORD_RECOVERY") { history.replaceState(null, "", location.pathname + "#nova-password"); mostrar("nova-password"); }
+      });
+      await atualizar();
+    } catch (e) {
+      falhaArranque("Não foi possível ligar ao servidor. Verifica a ligação à internet e recarrega a página.");
+    }
   }
 
   const cfg = window.CARTAX_CONFIG || {};
-  if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+  if (!forcarLocal && cfg.supabaseUrl && (cfg.supabaseKey || cfg.supabaseAnonKey)) {
     const s = document.createElement("script");
     s.src = "vendor/supabase-2.119.0.js";
     s.onload = arrancar;

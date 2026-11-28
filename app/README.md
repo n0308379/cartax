@@ -11,7 +11,7 @@ A app nova, em construção. O protótipo da raiz do site continua igual até a 
 | `dados-local.js` | Modo local: contas guardadas só neste browser, para desenvolver sem servidor. Tem atalhos para simular um instrutor ou um aluno associado a uma escola. |
 | `dados-supabase.js` | Modo Supabase: contas reais (Supabase Auth) e dados protegidos pelas regras de acesso da base de dados. |
 | `totp.js` | Códigos de 6 dígitos das apps autenticadoras (RFC 6238), usados no modo local. |
-| `config.js` | URL e chave pública do projeto Supabase. Vazio = modo local. Nunca pôr aqui a chave de serviço. |
+| `config.js` | URL e chave publicável (`sb_publishable_…`) do projeto Supabase; hoje aponta para o cartax-dev. Vazio = modo local. Nunca pôr aqui a chave secreta (`sb_secret_…`). Para forçar o modo local: `app/?modo=local`. |
 | `vendor/` | supabase-js 2.119.0 e qrcode-generator 2.0.4 (licença MIT), guardados no repositório para não depender de CDN. |
 
 ## Regras
@@ -24,15 +24,17 @@ A app nova, em construção. O protótipo da raiz do site continua igual até a 
 ## Testes
 
 ```
-node app/testes/dados.test.js          # 41 testes: TOTP, regras, modo local, modo Supabase simulado
+node app/testes/dados.test.js          # 44 testes: TOTP, regras, modo local, modo Supabase simulado
 node supabase/tests/contas.test.js     # 30 testes das regras de acesso (precisa de @electric-sql/pglite@0.3.8)
 node supabase/tests/rls.test.js        # 17 testes
 ```
 
-## Ligar ao Supabase
+## Ligar ao Supabase (feito a 28/11 para o cartax-dev)
 
-1. Criar o projeto `cartax-dev` em supabase.com (plano grátis, região UE).
-2. Aplicar as migrações: `supabase db push` (pasta `supabase/migrations`).
-3. Em Authentication → Providers, manter o Email ligado; em Authentication → Multi-Factor, confirmar que a app autenticadora (TOTP) está ligada.
-4. Em Authentication → URL Configuration, pôr `https://cartax.skyxlee.com/app/` nos endereços de redirecionamento.
-5. Copiar o URL do projeto e a chave `anon public` para `config.js`.
+1. Projeto `cartax-dev` criado em supabase.com (plano grátis, região UE).
+2. Migrações: copiar e correr no **SQL Editor**, pela ordem, uma só vez cada: `supabase/migrations/0001_inicial.sql` e depois `0002_contas_mfa.sql`. (Alternativa com o CLI: `supabase db push`. Se mais tarde se passar ao CLI, marcar as que já correram: `supabase migration repair --status applied 0001 0002`.)
+3. **Authentication → URL Configuration:** Site URL `https://cartax.skyxlee.com/app/` e, em Redirect URLs, `https://cartax.skyxlee.com/app/**`. Sem isto, os links de confirmação e de recuperação da password apontam para `localhost`.
+4. **Emails:** o serviço de email que vem com o Supabase só envia para os emails da equipa do projeto e no máximo 2 por hora. Para testar com outros emails no cartax-dev, desligar «Confirm email» (Authentication → Sign In / Providers → Email). Em produção, ligar um SMTP próprio (Authentication → Emails → SMTP Settings).
+5. **Multi-Factor:** a app autenticadora (TOTP) vem ligada; confirmar em Authentication → Multi-Factor.
+6. `config.js` com o URL e a chave publicável.
+7. Para testar instrutores e alunos de escola antes do backoffice: `supabase/dev/escola_de_teste.sql` (só no cartax-dev).

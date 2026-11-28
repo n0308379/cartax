@@ -39,8 +39,9 @@
   const perfilPorCompletar = (s) => !!s && (!s.perfil.declara_16_anos || !s.perfil.aceitou_termos_em);
 
   function criar(config = raiz.CARTAX_CONFIG || {}) {
-    if (config.supabaseUrl && config.supabaseAnonKey && raiz.CartaXDadosSupabase && raiz.supabase) {
-      return raiz.CartaXDadosSupabase.criar({ url: config.supabaseUrl, chaveAnon: config.supabaseAnonKey });
+    const chave = config.supabaseKey || config.supabaseAnonKey;   // chave publicável (ou a antiga anon)
+    if (config.supabaseUrl && chave && raiz.CartaXDadosSupabase && raiz.supabase) {
+      return raiz.CartaXDadosSupabase.criar({ url: config.supabaseUrl, chave });
     }
     return raiz.CartaXDadosLocal.criar();
   }

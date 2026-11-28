@@ -35,6 +35,8 @@
     return {
       modo: "local",
 
+      async verificarBase() { return { ok: true }; },
+
       async registar({ email, password, alcunha, declara16, aceitaTermos, versaoTermos }) {
         const d = ler();
         const em = String(email || "").trim().toLowerCase();

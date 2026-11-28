@@ -21,8 +21,8 @@
     return m || "Ocorreu um erro. Tenta de novo.";
   }
 
-  function criar({ url, chaveAnon, cliente } = {}) {
-    const sb = cliente || raiz.supabase.createClient(url, chaveAnon, {
+  function criar({ url, chave, cliente } = {}) {
+    const sb = cliente || raiz.supabase.createClient(url, chave, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
     const enderecoApp = () => (raiz.location ? raiz.location.origin + raiz.location.pathname : "");
@@ -30,6 +30,16 @@
     return {
       modo: "supabase",
       cliente: sb,
+
+      // A base de dados já tem as tabelas da CartaX (migrações 0001 e 0002)?
+      async verificarBase() {
+        const { error } = await sb.from("profiles").select("id", { head: true, count: "exact" }).limit(1);
+        if (!error) return { ok: true };
+        if (/PGRST205|42P01|could not find the table|does not exist/i.test((error.code || "") + " " + (error.message || ""))) {
+          return { erro: "A base de dados ainda não tem as tabelas da CartaX. Corre os scripts 0001 e 0002 no SQL Editor do Supabase." };
+        }
+        return { erro: "Não foi possível ligar ao servidor. Verifica a ligação à internet e recarrega a página." };
+      },
 
       async registar({ email, password, alcunha, declara16, aceitaTermos, versaoTermos }) {
         const { data, error } = await sb.auth.signUp({

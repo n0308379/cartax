@@ -113,6 +113,13 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   await S.alterarPerfil({ alcunha: "Ana B" });
   t("alterar perfil faz update em profiles", chamadas.find((c) => c[0] === "update")[1], "profiles");
 
+  const semTabela = Supa.criar({ cliente: { auth: cliente.auth, from: () => ({ select: () => ({ limit: () => Promise.resolve({ error: { code: "PGRST205", message: "Could not find the table 'public.profiles' in the schema cache" } }) }) }) } });
+  t("base sem as tabelas: pede para correr os scripts", /scripts 0001 e 0002/.test((await semTabela.verificarBase()).erro), true);
+  const semRede = Supa.criar({ cliente: { auth: cliente.auth, from: () => ({ select: () => ({ limit: () => Promise.resolve({ error: { message: "TypeError: Failed to fetch" } }) }) }) } });
+  t("sem rede: mensagem de ligação", /ligar ao servidor/.test((await semRede.verificarBase()).erro), true);
+  const comTabela = Supa.criar({ cliente: { auth: cliente.auth, from: () => ({ select: () => ({ limit: () => Promise.resolve({ error: null, count: 0 }) }) }) } });
+  t("base com as tabelas: ok", (await comTabela.verificarBase()).ok, true);
+
   let ok = 0;
   for (const [n, g, x] of res) { const p = JSON.stringify(g) === JSON.stringify(x); if (p) ok++; console.log((p ? "OK   " : "FALHA") + " " + n + (p ? "" : " (obtido " + JSON.stringify(g) + ", esperado " + JSON.stringify(x) + ")")); }
   console.log(ok + "/" + res.length + " testes passaram");
