@@ -21,6 +21,17 @@ from schools s, auth.users u
 where s.nipc = '999999990' and u.email = 'EMAIL_DO_ALUNO@exemplo.pt'
   and not exists (select 1 from enrollments e where e.student_id = u.id and e.estado = 'ativa');
 
--- Para desfazer:
+-- 4. (Opcional) Simular a confirmação da licença pela escola, para as aprovações publicarem.
+--    Sem isto, as aprovações ficam registadas mas as perguntas não são publicadas.
+update profiles set revisor_certificado = true, licenca_confirmada_em = now()
+where id = (select id from auth.users where email = 'EMAIL_DO_INSTRUTOR@exemplo.pt');
+
+-- 5. (Opcional) Limpar as revisões de teste e voltar a pôr as 200 perguntas em revisão.
+-- delete from reviews;
+-- update questions set versao_publicada_id = null;
+-- update question_versions set estado = 'em_revisao', revisor_id = null, aprovada_em = null where estado in ('publicada', 'a_rever');
+-- update scenes set estado = 'em_revisao', revisor_id = null, aprovada_em = null where tipo = 'ilustracao';
+
+-- Para desfazer a escola de teste:
 -- delete from enrollments where school_id = (select id from schools where nipc = '999999990');
 -- delete from school_members where school_id = (select id from schools where nipc = '999999990');

@@ -10,6 +10,13 @@
   const CHAVE = "cartax.app.local";
   const ESCOLA_DEMO = { id: "escola-demo", nome: "Escola de demonstração" };
 
+  // Conteúdo base no modo local: as perguntas dos ficheiros do site (cenas/*.js).
+  function conteudoDoSite() {
+    if (raiz.CartaXBanco) return { banco: raiz.CartaXBanco, semCena: raiz.CartaXSemCena || [], explicacoes: raiz.CartaXExplicacoes || {}, programa: raiz.CartaXPrograma || { pergunta: {} } };
+    return null;
+  }
+  const numeros = (c) => c.split(".").map(Number);
+
   function criar(opcoes = {}) {
     const memoria = {};
     const armazem = opcoes.armazem || (() => {
@@ -31,6 +38,9 @@
     }
 
     const atual = (d) => (d.sessao && d.utilizadores[d.sessao.id]) || null;
+    // Como pode_rever() na base: equipa de uma escola (instrutor, revisor ou admin), com o segundo fator.
+    const podeRever = (d, u) => !!u && d.sessao.aal === "aal2" && u.papeis.some((p) => ["instrutor", "revisor", "admin"].includes(p.perfil));
+    const estadoDe = (d, codigo) => (d.estados || {})[codigo] || "em_revisao";
 
     return {
       modo: "local",
@@ -126,6 +136,62 @@
         u.hash = await hash(password, u.sal); gravar(d); return { ok: true };
       },
 
+      // ---------- Revisão das perguntas (as mesmas regras da migração 0003) ----------
+      async listaRevisao() {
+        const d = ler(); const u = atual(d);
+        if (!podeRever(d, u)) return { ok: true, lista: [] };
+        const c = opcoes.conteudo || conteudoDoSite();
+        if (!c) return { erro: "As perguntas não foram carregadas." };
+        const todas = [...c.banco, ...c.semCena].sort((a, b) => { const x = numeros(a.id), y = numeros(b.id); return x[0] - y[0] || x[1] - y[1]; });
+        return { ok: true, lista: todas.map((q) => {
+          const rs = (d.revisoes || {})[q.id] || [];
+          const minhas = rs.filter((r) => r.revisor === u.id);
+          return { versao: q.id, codigo: q.id, tema: q.tema, unidade: c.programa.pergunta[q.id] || null,
+                   tema_n: numeros(q.id)[0], pergunta_n: numeros(q.id)[1], enunciado: q.enunciado,
+                   estado: estadoDe(d, q.id), tipo_cena: q.cena ? "ilustracao" : /fotografia/i.test(q.imagem || "") ? "fotografia" : null,
+                   aprovacoes: rs.filter((r) => r.decisao === "aprovada").length, pedidos: rs.filter((r) => r.decisao === "alteracao").length,
+                   minha: minhas.length ? minhas[minhas.length - 1].decisao : null };
+        }) };
+      },
+
+      async perguntaParaRever(codigo) {
+        const d = ler(); const u = atual(d);
+        if (!podeRever(d, u)) return { erro: "Não tens acesso a isto." };
+        const c = opcoes.conteudo || conteudoDoSite();
+        const q = c && [...c.banco, ...c.semCena].find((x) => x.id === codigo);
+        if (!q) return { erro: "Pergunta não encontrada." };
+        const e = c.explicacoes[q.id] || {};
+        let k = 0;
+        return { ok: true, pergunta: {
+          versao: q.id, codigo: q.id, tema: q.tema, unidade: c.programa.pergunta[q.id] || null, estado: estadoDe(d, q.id),
+          enunciado: q.enunciado, regra: e.explicacao, artigo: e.artigo, exemplo: e.exemplo,
+          tipo_cena: q.cena ? "ilustracao" : /fotografia/i.test(q.imagem || "") ? "fotografia" : null,
+          opcoes: q.opcoes.map(([texto, certa], i) => ({ ordem: i + 1, texto, correta: !!certa, explicacao: certa ? null : (e.erradas || {})[String(++k)] })),
+          cenas: q.cena ? [{ tipo: "ilustracao", descricao: q.cena, elementos_criticos: q.cena.elementos_criticos || [] }]
+               : /fotografia/i.test(q.imagem || "") ? [{ tipo: "fotografia", prompt: q.imagem.replace(/^Fotografia IA\s*·\s*/i, "") }] : [],
+          revisoes: ((d.revisoes || {})[q.id] || []).map((r) => ({ decisao: r.decisao, comentario: r.comentario, criado_em: r.criado_em, minha: r.revisor === u.id, certificado: r.certificado })),
+        } };
+      },
+
+      async rever(codigo, decisao, comentario) {
+        const d = ler(); const u = atual(d);
+        if (!podeRever(d, u)) return { erro: "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora." };
+        const estado = estadoDe(d, codigo);
+        if (!["rascunho", "em_revisao", "a_rever"].includes(estado)) return { erro: "Esta versão já não está em revisão." };
+        if (!["aprovada", "alteracao"].includes(decisao)) return { erro: "Decisão inválida." };
+        const com = String(comentario || "").trim();
+        if (decisao === "alteracao" && !com) return { erro: "Escreve o que tem de ser corrigido." };
+        d.revisoes = d.revisoes || {}; d.estados = d.estados || {};
+        const rs = (d.revisoes[codigo] = d.revisoes[codigo] || []);
+        const certificado = !!u.perfil.revisor_certificado;
+        rs.push({ revisor: u.id, decisao, comentario: com || null, criado_em: new Date().toISOString(), certificado });
+        let resultado = "registada";
+        if (decisao === "aprovada" && certificado && !rs.some((r) => r.decisao === "alteracao")) { d.estados[codigo] = "publicada"; resultado = "publicada"; }
+        else if (decisao === "alteracao") d.estados[codigo] = "a_rever";
+        gravar(d);
+        return { ok: true, resultado };
+      },
+
       aoMudar(f) { ouvintes.add(f); return () => ouvintes.delete(f); },
 
       // Só no modo local: atalhos para experimentar os vários tipos de conta.
@@ -134,6 +200,11 @@
           const d = ler(); const u = atual(d); if (!u) return;
           if (!u.papeis.length) u.papeis.push({ escola: ESCOLA_DEMO.id, nomeEscola: ESCOLA_DEMO.nome, perfil: "instrutor" });
           gravar(d); avisar("USER_UPDATED");
+        },
+        confirmarLicenca() {   // no Supabase quem confirma é o administrador da escola
+          const d = ler(); const u = atual(d); if (!u) return;
+          if (!u.perfil.licenca_instrutor) u.perfil.licenca_instrutor = "DEMO-0001";
+          u.perfil.revisor_certificado = true; gravar(d); avisar("USER_UPDATED");
         },
         associarEscola() {
           const d = ler(); const u = atual(d); if (!u) return;

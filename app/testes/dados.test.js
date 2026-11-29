@@ -120,6 +120,42 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   const comTabela = Supa.criar({ cliente: { auth: cliente.auth, from: () => ({ select: () => ({ limit: () => Promise.resolve({ error: null, count: 0 }) }) }) } });
   t("base com as tabelas: ok", (await comTabela.verificarBase()).ok, true);
 
+  // Revisão no modo local (com as perguntas do site)
+  const C = { banco: require("../../cenas/banco.js"), semCena: require("../../cenas/perguntas_sem_cena.js"),
+              explicacoes: require("../../cenas/explicacoes.js"), programa: require("../../cenas/programa.js") };
+  let agora2 = 1_800_000_000;
+  const R = Local.criar({ conteudo: C, relogio: () => agora2 });
+  await R.registar({ email: "aluno@x.pt", password: "abcdef12", alcunha: "Aluno", declara16: true, aceitaTermos: true });
+  t("aluno não tem perguntas para rever", (await R.listaRevisao()).lista.length, 0);
+  await R.sair();
+  await R.registar({ email: "inst@x.pt", password: "abcdef12", alcunha: "Inst", declara16: true, aceitaTermos: true });
+  R.demo.tornarInstrutor();
+  t("instrutor sem 2.º fator não tem perguntas para rever", (await R.listaRevisao()).lista.length, 0);
+  const fi = await R.mfaInscrever(); await R.mfaVerificar(fi.id, await T.codigo(fi.segredo, agora2));
+  const lr = (await R.listaRevisao()).lista;
+  t("instrutor com 2.º fator vê as 200, por ordem", [lr.length, lr[0].codigo, lr[199].codigo, lr.filter((q) => q.tipo_cena === "ilustracao").length], [200, "1.1", "16.20", 62]);
+  const f11 = (await R.perguntaParaRever("1.1")).pergunta;
+  t("ficha local: 3 opções, 2 ajudas, cena e base legal", [f11.opcoes.length, f11.opcoes.filter((o) => o.explicacao).length, f11.cenas[0].tipo, !!f11.artigo], [3, 2, "ilustracao", true]);
+  t("pedir correção sem comentário é recusado", (await R.rever("1.2", "alteracao", " ")).erro, "Escreve o que tem de ser corrigido.");
+  t("aprovação sem licença confirmada fica registada", (await R.rever("1.1", "aprovada")).resultado, "registada");
+  R.demo.confirmarLicenca();
+  t("aprovação com licença confirmada publica", (await R.rever("1.3", "aprovada")).resultado, "publicada");
+  t("publicada já não se revê", (await R.rever("1.3", "aprovada")).erro, "Esta versão já não está em revisão.");
+  await R.rever("1.2", "alteracao", "Falta o artigo");
+  t("com pedido de correção, a aprovação não publica", (await R.rever("1.2", "aprovada")).resultado, "registada");
+  const l12 = (await R.listaRevisao()).lista.find((q) => q.codigo === "1.2");
+  t("lista local: estado, contagens e a minha decisão", [l12.estado, l12.aprovacoes, l12.pedidos, l12.minha], ["a_rever", 1, 1, "aprovada"]);
+
+  // Revisão no modo Supabase (cliente simulado): chama as funções da 0003
+  const rpcs = [];
+  const SR = Supa.criar({ cliente: { ...cliente, rpc: (nome, args) => { rpcs.push([nome, args]);
+    if (nome === "rever_pergunta" && args.decisao === "alteracao" && !args.comentario) return resposta(null, { message: "Escreve o que tem de ser corrigido." });
+    return resposta(nome === "lista_revisao" ? [{ codigo: "1.1" }] : nome === "rever_pergunta" ? "publicada" : { codigo: "1.1" }); } } });
+  t("lista usa lista_revisao", [(await SR.listaRevisao()).lista.length, rpcs[0][0]], [1, "lista_revisao"]);
+  t("ficha usa pergunta_para_rever", [(await SR.perguntaParaRever("v1")).pergunta.codigo, rpcs[1]], ["1.1", ["pergunta_para_rever", { versao: "v1" }]]);
+  t("rever usa rever_pergunta", [(await SR.rever("v1", "aprovada", "")).resultado, rpcs[2]], ["publicada", ["rever_pergunta", { versao: "v1", decisao: "aprovada", comentario: null }]]);
+  t("erro da base chega ao instrutor", (await SR.rever("v1", "alteracao", "")).erro, "Escreve o que tem de ser corrigido.");
+
   let ok = 0;
   for (const [n, g, x] of res) { const p = JSON.stringify(g) === JSON.stringify(x); if (p) ok++; console.log((p ? "OK   " : "FALHA") + " " + n + (p ? "" : " (obtido " + JSON.stringify(g) + ", esperado " + JSON.stringify(x) + ")")); }
   console.log(ok + "/" + res.length + " testes passaram");

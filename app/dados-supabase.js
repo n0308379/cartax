@@ -18,6 +18,9 @@
     if (/invalid totp|invalid code|expired/i.test(m)) return "Código errado ou expirado. Experimenta o código que aparece agora na app.";
     if (/rate limit|too many/i.test(m)) return "Demasiadas tentativas. Espera um pouco e tenta de novo.";
     if (/aal2|assurance level/i.test(m)) return "Confirma primeiro com um código da app autenticadora.";
+    if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
+    if (/could not find the function|PGRST202/i.test(m)) return "A base de dados ainda não tem a revisão. Corre o script 0003 no SQL Editor do Supabase.";
+    if (/já não está em revisão|corrigido|escreveu|Decisão inválida|não encontrada/i.test(m)) return m;
     return m || "Ocorreu um erro. Tenta de novo.";
   }
 
@@ -124,6 +127,23 @@
       async novaPassword(password) {
         const { error } = await sb.auth.updateUser({ password });
         return error ? { erro: traduzir(error) } : { ok: true };
+      },
+
+      // ---------- Revisão das perguntas (funções da migração 0003) ----------
+      async listaRevisao() {
+        const { data, error } = await sb.rpc("lista_revisao");
+        return error ? { erro: traduzir(error) } : { ok: true, lista: data || [] };
+      },
+
+      async perguntaParaRever(versao) {
+        const { data, error } = await sb.rpc("pergunta_para_rever", { versao });
+        if (error) return { erro: traduzir(error) };
+        return data ? { ok: true, pergunta: data } : { erro: "Pergunta não encontrada." };
+      },
+
+      async rever(versao, decisao, comentario) {
+        const { data, error } = await sb.rpc("rever_pergunta", { versao, decisao, comentario: comentario || null });
+        return error ? { erro: traduzir(error) } : { ok: true, resultado: data };
       },
 
       aoMudar(f) {

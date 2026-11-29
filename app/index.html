@@ -72,6 +72,35 @@ button{font:inherit;cursor:pointer}
 .aviso-ok{border-left-color:var(--ok)}
 .dev{border:2px dashed var(--asphalt-3);border-radius:12px;padding:14px;display:grid;gap:10px}
 .dev .bt{font-size:17px;padding:10px}
+/* Revisão */
+h3{font-family:var(--display);font-weight:700;font-size:19px;margin:0}
+.filtros{display:flex;gap:8px;flex-wrap:wrap}
+.filtro{border:2px solid var(--asphalt-3);background:transparent;color:var(--paint);border-radius:999px;padding:6px 12px;font-size:14px}
+.filtro[aria-pressed=true]{background:var(--paint);color:var(--asphalt);border-color:var(--paint)}
+.grupo{display:grid;gap:8px}
+.grupo h3{font-size:17px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.item{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;width:100%;background:var(--asphalt-2);border:0;border-radius:10px;padding:12px;color:var(--paint)}
+.item:hover{background:var(--asphalt-3)}
+.item:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.item .cod{font-family:var(--display);font-weight:700;font-size:18px;color:var(--sign-hi);grid-row:span 2}
+.item .enun{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12.5px;border-radius:6px;padding:1px 7px;background:var(--asphalt-3);color:var(--paint)}
+.chip.ok{background:var(--ok);color:#0d2416}
+.chip.pub{background:var(--sign);color:#fff}
+.chip.cor{background:var(--amber);color:#1b1b1b}
+.cena svg{width:100%;height:auto;display:block;border-radius:8px}
+.opcoes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.opcoes li{background:var(--asphalt);border-radius:10px;padding:10px 12px;display:grid;gap:6px;border-left:4px solid var(--asphalt-3)}
+.opcoes li.certa{border-left-color:var(--ok)}
+.opcoes .letra{font-family:var(--display);font-weight:700;margin-right:6px}
+.ajuda{font-size:14px;color:var(--muted)}
+.decisao{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.decisao .bt[aria-pressed=true][data-decisao=aprovada]{background:var(--ok);color:#0d2416}
+.decisao .bt[aria-pressed=true][data-decisao=alteracao]{background:var(--amber);color:#1b1b1b}
+textarea{font:inherit;color:var(--paint);background:var(--asphalt);border:2px solid var(--asphalt-3);border-radius:10px;padding:12px;width:100%;resize:vertical}
+textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
+.realce{background:rgba(242,182,52,.18);border-radius:4px;padding:0 4px}
 </style>
 </head>
 <body>
@@ -212,6 +241,48 @@ button{font:inherit;cursor:pointer}
       <p class="aviso">A CartaX é treino entre aulas: complementa a escola de condução e não a substitui.</p>
     </section>
 
+    <!-- Revisão: lista -->
+    <section class="ecra" id="ecra-revisao-lista" hidden>
+      <div class="linha"><h1>Rever perguntas</h1><button class="link" data-ir="inicio">Voltar</button></div>
+      <p class="muted" id="rl-resumo"></p>
+      <p class="aviso" id="rl-licenca" hidden>A tua licença de instrutor ainda não está confirmada. As tuas revisões ficam registadas, mas uma pergunta só é publicada quando a aprova um instrutor com a licença confirmada pela escola.</p>
+      <div class="filtros" role="group" aria-label="Mostrar">
+        <button class="filtro" data-filtro="porRever" aria-pressed="true">Por rever</button>
+        <button class="filtro" data-filtro="pedidos" aria-pressed="false">Com pedidos de correção</button>
+        <button class="filtro" data-filtro="publicadas" aria-pressed="false">Publicadas</button>
+        <button class="filtro" data-filtro="todas" aria-pressed="false">Todas</button>
+      </div>
+      <p class="erro" id="rl-erro" role="alert"></p>
+      <div id="rl-lista" class="grupo"></div>
+    </section>
+
+    <!-- Revisão: ficha de uma pergunta -->
+    <section class="ecra" id="ecra-revisao-ficha" hidden>
+      <div class="linha"><button class="link" id="rf-voltar">← Lista</button><span class="muted small" id="rf-pos"></span></div>
+      <div><p class="label" id="rf-cab"></p><h2 id="rf-enunciado"></h2></div>
+      <div class="card cena" id="rf-cena" hidden></div>
+      <div class="card"><h3>Respostas</h3><ol class="opcoes" id="rf-opcoes"></ol></div>
+      <div class="card">
+        <h3>Explicação</h3><p id="rf-regra"></p>
+        <h3>Exemplo</h3><p id="rf-exemplo"></p>
+        <h3>Base legal</h3><p id="rf-artigo"></p>
+      </div>
+      <div class="card" id="rf-revisoes" hidden></div>
+      <div class="card" id="rf-decidir">
+        <h3 id="rf-decidir-titulo">A tua revisão</h3>
+        <p class="muted small">Confirma que a pergunta está clara, que só uma resposta está certa e é a assinalada, que a explicação, as ajudas e o exemplo estão certos e usam os termos do Código, que a base legal é a certa e que a cena mostra a situação.</p>
+        <div class="decisao" role="group" aria-label="Decisão">
+          <button type="button" class="bt sec" data-decisao="aprovada" aria-pressed="false">Aprovar</button>
+          <button type="button" class="bt sec" data-decisao="alteracao" aria-pressed="false">Pedir correção</button>
+        </div>
+        <div class="campo"><label for="rf-comentario">Comentário <span class="muted small" id="rf-com-ajuda">(opcional)</span></label><textarea id="rf-comentario" rows="3"></textarea></div>
+        <p class="erro" id="rf-erro" role="alert"></p>
+        <button class="bt pri" id="rf-enviar">Enviar e passar à seguinte</button>
+      </div>
+      <p class="aviso aviso-ok" id="rf-ok" hidden></p>
+      <div class="linha"><button class="link" id="rf-anterior">← Anterior</button><button class="link" id="rf-seguinte">Seguinte →</button></div>
+    </section>
+
     <!-- Conta -->
     <section class="ecra" id="ecra-conta" hidden>
       <div class="linha"><h1>A minha conta</h1><button class="link" data-ir="inicio">Voltar</button></div>
@@ -241,6 +312,7 @@ button{font:inherit;cursor:pointer}
         <p class="label">Modo local · para testar</p>
         <p class="muted small">Simula os tipos de conta sem servidor. No Supabase, isto acontece pelos convites da escola.</p>
         <button class="bt sec" data-demo="tornarInstrutor">Tornar-me instrutor da escola de demonstração</button>
+        <button class="bt sec" data-demo="confirmarLicenca">Simular a confirmação da minha licença pela escola</button>
         <button class="bt sec" data-demo="associarEscola">Associar-me como aluno à escola de demonstração</button>
         <button class="bt sec" data-demo="voltarAluno">Voltar a aluno sem escola</button>
         <button class="bt mau" data-demo="limpar">Apagar todas as contas locais</button>
@@ -255,6 +327,7 @@ button{font:inherit;cursor:pointer}
 <script src="dados-supabase.js"></script>
 <script src="dados.js"></script>
 <script src="vendor/qrcode-generator-2.0.4.js"></script>
+<script src="../cenas/desenhador.js"></script>
 <script>
 (function () {
   "use strict";
@@ -262,7 +335,7 @@ button{font:inherit;cursor:pointer}
   const $ = (id) => document.getElementById(id);
   let dados = null, sessao = null, inscricao = null, mfaOpcional = false;
 
-  const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "conta"];
+  const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "revisao-lista", "revisao-ficha", "conta"];
   function mostrar(nome) {
     for (const e of ECRAS) $("ecra-" + e).hidden = e !== nome;
     $("ir-conta").hidden = !(sessao && (nome === "inicio"));
@@ -303,7 +376,13 @@ button{font:inherit;cursor:pointer}
     // Uma conta só de equipa não é aluno: não mostra a versão grátis.
     $("in-versao").hidden = !eq.hidden && v === "gratis";
     if (!eq.hidden) {
-      eq.innerHTML = '<p><span class="selo equipa">Equipa</span></p><ul class="lista"></ul><p class="muted small">A revisão das perguntas com login é o próximo passo do desenvolvimento.</p>';
+      eq.innerHTML = '<p><span class="selo equipa">Equipa</span></p><ul class="lista"></ul>';
+      if (sessao.papeis.some((p) => ["instrutor", "revisor", "admin"].includes(p.perfil))) {
+        const b = document.createElement("button");
+        b.className = "bt pri"; b.id = "in-rever"; b.textContent = "Rever perguntas";
+        b.addEventListener("click", abrirRevisao);
+        eq.appendChild(b);
+      }
       for (const p of sessao.papeis) {
         const li = document.createElement("li");
         const NOMES = { admin: "Administrador", secretaria: "Secretaria", instrutor: "Instrutor", revisor: "Revisor" };
@@ -407,6 +486,191 @@ button{font:inherit;cursor:pointer}
     await atualizar();
   }); });
 
+  // ---------- Revisão das perguntas ----------
+  let lista = [], filtro = "porRever", atualIdx = -1, ficha = null, decisao = null;
+  const porRever = (q) => !q.minha && q.estado !== "publicada";
+  const FILTROS = {
+    porRever, todas: () => true,
+    pedidos: (q) => q.pedidos > 0,
+    publicadas: (q) => q.estado === "publicada",
+  };
+  const visiveis = () => lista.filter(FILTROS[filtro]);
+
+  async function carregarLista() {
+    const r = await dados.listaRevisao();
+    if (r.erro) { $("rl-erro").textContent = r.erro; lista = []; return false; }
+    $("rl-erro").textContent = ""; lista = r.lista; return true;
+  }
+
+  async function abrirRevisao() {
+    await carregarLista();
+    pintarLista(); mostrar("revisao-lista");
+  }
+
+  function pintarLista() {
+    const revistas = lista.filter((q) => q.minha).length, publicadas = lista.filter((q) => q.estado === "publicada").length;
+    $("rl-resumo").textContent = lista.length
+      ? "Reviste " + revistas + " de " + lista.length + " perguntas. " + publicadas + " já estão publicadas."
+      : "";
+    $("rl-licenca").hidden = !!(sessao && sessao.perfil.revisor_certificado);
+    document.querySelectorAll("[data-filtro]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtro === filtro)));
+    const box = $("rl-lista"); box.innerHTML = "";
+    const vs = visiveis();
+    if (!vs.length && !$("rl-erro").textContent) {
+      const p = document.createElement("p"); p.className = "muted";
+      p.textContent = filtro === "porRever" ? "Não tens perguntas por rever. Obrigado!" : "Nenhuma pergunta neste filtro.";
+      box.appendChild(p);
+    }
+    let temaAtual = null, grupo = null;
+    for (const q of vs) {
+      if (q.tema_n !== temaAtual) {
+        temaAtual = q.tema_n;
+        grupo = document.createElement("div"); grupo.className = "grupo";
+        const h = document.createElement("h3"); h.textContent = "Tema " + q.tema_n + " · " + q.tema; grupo.appendChild(h);
+        box.appendChild(grupo);
+      }
+      const b = document.createElement("button");
+      b.className = "item"; b.type = "button";
+      b.innerHTML = '<span class="cod"></span><span class="enun"></span><span class="chips"></span>';
+      b.querySelector(".cod").textContent = q.codigo;
+      b.querySelector(".enun").textContent = q.enunciado;
+      const chips = b.querySelector(".chips");
+      const chip = (t, c) => { const x = document.createElement("span"); x.className = "chip " + (c || ""); x.textContent = t; chips.appendChild(x); };
+      if (q.estado === "publicada") chip("Publicada", "pub");
+      if (q.minha === "aprovada") chip("Aprovaste", "ok");
+      if (q.minha === "alteracao") chip("Pediste correção", "cor");
+      if (q.pedidos > 0 && q.minha !== "alteracao") chip(q.pedidos === 1 ? "1 pedido de correção" : q.pedidos + " pedidos de correção", "cor");
+      if (q.aprovacoes > 0 && q.minha !== "aprovada") chip(q.aprovacoes === 1 ? "1 aprovação" : q.aprovacoes + " aprovações");
+      if (q.tipo_cena === "ilustracao") chip("Com cena");
+      if (q.tipo_cena === "fotografia") chip("Fotografia por fazer");
+      b.addEventListener("click", () => abrirFicha(lista.indexOf(q)));
+      grupo.appendChild(b);
+    }
+  }
+
+  document.querySelectorAll("[data-filtro]").forEach((b) => b.addEventListener("click", () => { filtro = b.dataset.filtro; pintarLista(); }));
+
+  async function abrirFicha(idx) {
+    if (idx < 0 || idx >= lista.length) return;
+    atualIdx = idx;
+    const r = await dados.perguntaParaRever(lista[idx].versao);
+    if (r.erro) { $("rl-erro").textContent = r.erro; return mostrar("revisao-lista"); }
+    ficha = r.pergunta;
+    decisao = null;
+    $("rf-ok").hidden = true; $("rf-erro").textContent = ""; $("rf-comentario").value = "";
+    document.querySelectorAll("[data-decisao]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    $("rf-com-ajuda").textContent = "(opcional)";
+    $("rf-pos").textContent = (idx + 1) + " de " + lista.length;
+    $("rf-cab").textContent = "Pergunta " + ficha.codigo + " · " + ficha.tema + (ficha.unidade ? " · unidade " + ficha.unidade : "");
+    $("rf-enunciado").textContent = ficha.enunciado;
+
+    // Cena
+    const cena = $("rf-cena"); cena.innerHTML = ""; cena.hidden = true;
+    const ilu = ficha.cenas.find((c) => c.tipo === "ilustracao");
+    const foto = ficha.cenas.find((c) => c.tipo === "fotografia");
+    if (ilu && window.CartaXCenas) {
+      cena.hidden = false;
+      let semente = 1;
+      const desenho = document.createElement("div");
+      const legenda = document.createElement("p"); legenda.className = "muted small";
+      const outra = document.createElement("button"); outra.className = "link"; outra.textContent = "Ver outra variante";
+      const pintar = () => {
+        try { desenho.innerHTML = window.CartaXCenas.desenhar(ilu.descricao, { semente }).svg; }
+        catch (e) { desenho.textContent = "Não foi possível desenhar esta cena."; }
+        legenda.textContent = "Variante " + semente + " de 20. Na app, a cena muda de vez para vez.";
+      };
+      outra.addEventListener("click", () => { semente = (semente % 20) + 1; pintar(); });
+      cena.append(desenho, legenda, outra);
+      if (ilu.elementos_criticos && ilu.elementos_criticos.length) {
+        const h = document.createElement("h3"); h.textContent = "Tem de aparecer na cena";
+        const ul = document.createElement("ul");
+        for (const e of ilu.elementos_criticos) { const li = document.createElement("li"); li.textContent = e; ul.appendChild(li); }
+        cena.append(h, ul);
+      }
+      pintar();
+    } else if (foto) {
+      cena.hidden = false;
+      const p = document.createElement("p");
+      p.innerHTML = '<span class="chip cor">Fotografia por fazer</span> ';
+      p.appendChild(document.createTextNode(foto.prompt || ""));
+      cena.appendChild(p);
+    }
+
+    // Respostas, com a certa assinalada e a ajuda de cada errada
+    const ol = $("rf-opcoes"); ol.innerHTML = "";
+    ficha.opcoes.forEach((o, i) => {
+      const li = document.createElement("li"); if (o.correta) li.className = "certa";
+      const t = document.createElement("div");
+      const l = document.createElement("span"); l.className = "letra"; l.textContent = "ABC"[i] + ")";
+      t.append(l, document.createTextNode(o.texto));
+      if (o.correta) { const c = document.createElement("span"); c.className = "chip ok"; c.style.marginLeft = "8px"; c.textContent = "Certa"; t.appendChild(c); }
+      li.appendChild(t);
+      if (!o.correta && o.explicacao) { const a = document.createElement("p"); a.className = "ajuda"; a.textContent = "Ajuda, se o aluno escolher esta: " + o.explicacao; li.appendChild(a); }
+      ol.appendChild(li);
+    });
+    $("rf-regra").textContent = ficha.regra || "";
+    $("rf-exemplo").textContent = ficha.exemplo || "";
+    $("rf-artigo").textContent = ficha.artigo || "";
+    $("rf-artigo").className = /confirmar/i.test(ficha.artigo || "") ? "realce" : "";
+
+    // Revisões anteriores
+    const rv = $("rf-revisoes"); rv.innerHTML = ""; rv.hidden = !ficha.revisoes.length;
+    if (ficha.revisoes.length) {
+      const h = document.createElement("h3"); h.textContent = "Revisões"; rv.appendChild(h);
+      const ul = document.createElement("ul"); ul.className = "lista";
+      for (const x of ficha.revisoes) {
+        const li = document.createElement("li"); li.style.display = "block";
+        const quem = x.minha ? "Tu" : "Outro instrutor";
+        const o = x.decisao === "aprovada" ? "aprovou" : "pediu correção";
+        const data = new Date(x.criado_em).toLocaleDateString("pt-PT");
+        li.textContent = quem + " " + (x.minha ? (x.decisao === "aprovada" ? "aprovaste" : "pediste correção") : o) + " · " + data + (x.comentario ? " · «" + x.comentario + "»" : "");
+        ul.appendChild(li);
+      }
+      rv.appendChild(ul);
+    }
+    const emRevisao = ["rascunho", "em_revisao", "a_rever"].includes(ficha.estado);
+    $("rf-decidir").hidden = !emRevisao;
+    if (!emRevisao) { $("rf-ok").textContent = ficha.estado === "publicada" ? "Esta pergunta já está publicada." : "Esta versão já não está em revisão."; $("rf-ok").hidden = false; }
+    $("rf-decidir-titulo").textContent = ficha.revisoes.some((x) => x.minha) ? "Rever de novo" : "A tua revisão";
+    $("rf-anterior").disabled = idx === 0; $("rf-seguinte").disabled = idx === lista.length - 1;
+    mostrar("revisao-ficha");
+  }
+
+  document.querySelectorAll("[data-decisao]").forEach((b) => b.addEventListener("click", () => {
+    decisao = b.dataset.decisao;
+    document.querySelectorAll("[data-decisao]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("rf-com-ajuda").textContent = decisao === "alteracao" ? "(obrigatório: diz o que tem de ser corrigido)" : "(opcional)";
+    if (decisao === "alteracao") $("rf-comentario").focus();
+  }));
+
+  $("rf-enviar").addEventListener("click", async () => {
+    $("rf-erro").textContent = "";
+    if (!decisao) { $("rf-erro").textContent = "Escolhe Aprovar ou Pedir correção."; return; }
+    const com = $("rf-comentario").value.trim();
+    if (decisao === "alteracao" && !com) { $("rf-erro").textContent = "Escreve o que tem de ser corrigido."; $("rf-comentario").focus(); return; }
+    const bt = $("rf-enviar"); bt.disabled = true;
+    try {
+      const codigo = ficha.codigo;
+      const r = await dados.rever(ficha.versao, decisao, com);
+      if (r.erro) { $("rf-erro").textContent = r.erro; return; }
+      await carregarLista();
+      // Seguinte: a próxima por rever depois desta; se não houver, volta à lista.
+      const aqui = lista.findIndex((q) => q.codigo === codigo);
+      let prox = lista.findIndex((q, i) => i > aqui && porRever(q));
+      if (prox < 0) prox = lista.findIndex(porRever);
+      const msg = r.resultado === "publicada" ? "Pergunta " + codigo + " aprovada e publicada."
+        : decisao === "aprovada" ? "Aprovação da " + codigo + " registada." + (sessao.perfil.revisor_certificado ? "" : " Publica quando a tua licença estiver confirmada.")
+        : "Pedido de correção da " + codigo + " registado.";
+      if (prox < 0) { filtro = "porRever"; pintarLista(); mostrar("revisao-lista"); $("rl-resumo").textContent = msg + " " + $("rl-resumo").textContent; return; }
+      await abrirFicha(prox);
+      $("rf-ok").textContent = msg; $("rf-ok").hidden = false;
+    } finally { bt.disabled = false; }
+  });
+
+  $("rf-voltar").addEventListener("click", () => { pintarLista(); mostrar("revisao-lista"); });
+  $("rf-anterior").addEventListener("click", () => abrirFicha(atualIdx - 1));
+  $("rf-seguinte").addEventListener("click", () => abrirFicha(atualIdx + 1));
+
   // ---------- Conta ----------
   async function abrirConta() {
     sessao = await dados.sessao();
@@ -489,6 +753,11 @@ button{font:inherit;cursor:pointer}
     }
   }
 
+  // No modo local, as perguntas vêm dos ficheiros do site; no Supabase, da base de dados.
+  const carregarScripts = (srcs) => srcs.reduce((p, src) => p.then(() => new Promise((ok, falha) => {
+    const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = falha; document.head.appendChild(s);
+  })), Promise.resolve());
+
   const cfg = window.CARTAX_CONFIG || {};
   if (!forcarLocal && cfg.supabaseUrl && (cfg.supabaseKey || cfg.supabaseAnonKey)) {
     const s = document.createElement("script");
@@ -497,7 +766,8 @@ button{font:inherit;cursor:pointer}
     s.onerror = () => { $("ecra-carregar").textContent = "Não foi possível ligar ao servidor. Verifica a ligação à internet e recarrega a página."; };
     document.head.appendChild(s);
   } else {
-    arrancar();
+    carregarScripts(["../cenas/banco.js", "../cenas/perguntas_sem_cena.js", "../cenas/explicacoes.js", "../cenas/programa.js"])
+      .then(arrancar, () => arrancar());
   }
 })();
 </script>

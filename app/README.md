@@ -3,6 +3,7 @@
 A app nova, em construção. O protótipo da raiz do site continua igual até a app o substituir.
 
 **Passo 1, feito a 28/11/2026: contas e verificação em dois passos.**
+**Passo 2, feito a 29/11/2026: revisão das perguntas com login** (lista por tema com filtros, ficha com a cena desenhada, as respostas com a certa e as ajudas, explicação, exemplo, base legal e revisões dos colegas; Aprovar ou Pedir correção com comentário).
 
 | Ficheiro | O que faz |
 |---|---|
@@ -24,9 +25,10 @@ A app nova, em construção. O protótipo da raiz do site continua igual até a 
 ## Testes
 
 ```
-node app/testes/dados.test.js          # 44 testes: TOTP, regras, modo local, modo Supabase simulado
+node app/testes/dados.test.js          # 58 testes: TOTP, regras, contas e revisão nos dois modos
 node supabase/tests/contas.test.js     # 30 testes das regras de acesso (precisa de @electric-sql/pglite@0.3.8)
 node supabase/tests/rls.test.js        # 17 testes
+node supabase/tests/revisao.test.js    # 27 testes: carregamento das 200 perguntas e revisão
 ```
 
 ## Ligar ao Supabase (feito a 28/11 para o cartax-dev)
@@ -38,3 +40,11 @@ node supabase/tests/rls.test.js        # 17 testes
 5. **Multi-Factor:** a app autenticadora (TOTP) vem ligada; confirmar em Authentication → Multi-Factor.
 6. `config.js` com o URL e a chave publicável.
 7. Para testar instrutores e alunos de escola antes do backoffice: `supabase/dev/escola_de_teste.sql` (só no cartax-dev).
+8. Revisão (passo 2): correr `supabase/migrations/0003_revisao.sql` e depois as 4 partes `supabase/dados/perguntas_base_1.sql` a `_4.sql` (as 200 perguntas, em revisão). As partes podem correr-se de novo sem duplicar. Quando as perguntas mudarem no site, gerar de novo com `node supabase/dados/gerar_perguntas.js`.
+
+## Regras da revisão
+
+- Revêem os instrutores, revisores e administradores de uma escola parceira **ativa**, com o segundo fator.
+- Pedir correção obriga a comentário e põe a pergunta «a rever».
+- A pergunta só é publicada quando a aprova um instrutor com a licença confirmada e não há pedidos de correção por resolver. As aprovações de quem ainda não tem a licença confirmada ficam registadas, mas não publicam.
+- Ninguém revê uma pergunta que escreveu. Cada revisão fica no histórico de auditoria.
