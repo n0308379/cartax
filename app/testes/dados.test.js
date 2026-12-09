@@ -156,6 +156,54 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   t("rever usa rever_pergunta", [(await SR.rever("v1", "aprovada", "")).resultado, rpcs[2]], ["publicada", ["rever_pergunta", { versao: "v1", decisao: "aprovada", comentario: null }]]);
   t("erro da base chega ao instrutor", (await SR.rever("v1", "alteracao", "")).erro, "Escreve o que tem de ser corrigido.");
 
+  // Percurso no modo local: só as publicadas, correção sem mostrar antes a resposta certa, progresso por conta
+  const P = Local.criar({ conteudo: C });
+  await P.registar({ email: "pratica@x.pt", password: "abcdef12", alcunha: "Pr", declara16: true, aceitaTermos: true });
+  let pc = (await P.percurso()).temas;
+  t("percurso local: 16 temas, nenhuma pergunta publicada ainda", [pc.length, pc[0].nome, pc.reduce((a, x) => a + x.disponiveis, 0)], [16, "Prioridades em cruzamentos", 0]);
+  P.demo.publicarTodas();
+  pc = (await P.percurso()).temas;
+  t("depois de publicar todas: 200 disponíveis, nenhuma respondida", [pc.reduce((a, x) => a + x.disponiveis, 0), pc.reduce((a, x) => a + x.respondidas, 0)], [200, 0]);
+  const pq = (await P.perguntasDoTema(pc[0].nivel)).perguntas;
+  t("perguntas do tema 1, sem a resposta certa", [pq.length, pq[0].codigo, pq[0].opcoes.length, pq.some((q) => q.opcoes.some((o) => "correta" in o)), pq[0].cenas[0].tipo, pq[0].minha],
+    [pc[0].disponiveis, "1.1", 3, false, "ilustracao", null]);
+  const ps = (await P.iniciarSessao(pc[0].nivel)).sessao;
+  const r11 = await P.responder(ps, "1.1", "1.1#2");
+  t("resposta errada: correção com a ajuda da opção escolhida", [r11.certa, r11.tentativa, r11.opcao_certa, r11.ajuda === C.explicacoes["1.1"].erradas["1"], !!r11.regra, !!r11.artigo], [false, 1, "1.1#1", true, true, true]);
+  const r11b = await P.responder(ps, "1.1", "1.1#1");
+  t("segunda tentativa certa, sem ajuda", [r11b.certa, r11b.tentativa, r11b.ajuda], [true, 2, null]);
+  await P.responder(ps, "1.2", "1.2#1");
+  t("opção de outra pergunta é recusada", (await P.responder(ps, "1.2", "1.1#1")).erro, "Resposta inválida.");
+  t("fim da sessão: 50 % certas à primeira", (await P.terminarSessao(ps)).pct, 50);
+  t("sessão terminada não aceita respostas", !!(await P.responder(ps, "1.3", "1.3#1")).erro, true);
+  pc = (await P.percurso()).temas;
+  t("progresso: 2 respondidas, 2 dominadas", [pc[0].respondidas, pc[0].dominadas], [2, 2]);
+  t("a pergunta traz a minha última resposta", (await P.perguntasDoTema(pc[0].nivel)).perguntas.slice(0, 3).map((q) => q.minha), [true, true, null]);
+  await P.sair();
+  await P.registar({ email: "outro@x.pt", password: "abcdef12", alcunha: "Ou", declara16: true, aceitaTermos: true });
+  t("outra conta começa do zero", (await P.percurso()).temas[0].respondidas, 0);
+  t("língua: português por omissão, inglês aceite, outras não",
+    [(await P.sessao()).perfil.lingua, (await P.alterarPerfil({ lingua: "en" })).ok, (await P.sessao()).perfil.lingua, !!(await P.alterarPerfil({ lingua: "fr" })).erro], ["pt", true, "en", true]);
+
+  // Percurso no modo Supabase (cliente simulado): chama as funções da 0004
+  const rp = [];
+  const SP = Supa.criar({ cliente: { ...cliente, rpc: (nome, args) => { rp.push([nome, args]);
+    if (nome === "percurso") return resposta([{ nivel: "n1", tema_n: 1, disponiveis: 3 }]);
+    if (nome === "perguntas_do_tema") return resposta([{ versao: "v1", opcoes: [{ id: "o1", texto: "a" }] }]);
+    if (nome === "iniciar_sessao") return resposta("s1");
+    if (nome === "responder") return resposta(args.opcao === "o9" ? null : { certa: false, opcao_certa: "o2", tentativa: 1, ajuda: "x" }, args.opcao === "o9" ? { message: "sem acesso" } : null);
+    if (nome === "terminar_sessao") return resposta("66.67");
+    return resposta(null, { code: "PGRST202", message: "Could not find the function public." + nome }); } } });
+  t("percurso usa percurso()", [(await SP.percurso()).temas[0].disponiveis, rp[0][0]], [3, "percurso"]);
+  t("perguntas do tema pedem a língua", [(await SP.perguntasDoTema("n1", "en")).perguntas.length, rp[1]], [1, ["perguntas_do_tema", { nivel: "n1", lingua_pedida: "en" }]]);
+  t("iniciar sessão", (await SP.iniciarSessao("n1")).sessao, "s1");
+  t("responder envia a opção e devolve a correção", [(await SP.responder("s1", "v1", "o1", "pt")).opcao_certa, rp[3]], ["o2", ["responder", { sessao: "s1", versao: "v1", opcao: "o1", lingua_pedida: "pt" }]]);
+  t("sessão de outro ou terminada: mensagem clara", (await SP.responder("s1", "v1", "o9")).erro, "Esta sessão já terminou. Volta ao percurso e começa outra.");
+  t("terminar devolve a percentagem", (await SP.terminarSessao("s1")).pct, 66.67);
+  const sem0004 = Supa.criar({ cliente: { ...cliente, rpc: (nome) => resposta(null, { code: "PGRST202", message: "Could not find the function public." + nome + " without parameters in the schema cache" }) } });
+  t("base sem a 0004: pede para correr o script", (await sem0004.percurso()).erro, "A base de dados ainda não tem o percurso. Corre o script 0004 no SQL Editor do Supabase.");
+  t("sessão Supabase sem língua no perfil fica em português", (await S.sessao()).perfil.lingua, "pt");
+
   let ok = 0;
   for (const [n, g, x] of res) { const p = JSON.stringify(g) === JSON.stringify(x); if (p) ok++; console.log((p ? "OK   " : "FALHA") + " " + n + (p ? "" : " (obtido " + JSON.stringify(g) + ", esperado " + JSON.stringify(x) + ")")); }
   console.log(ok + "/" + res.length + " testes passaram");

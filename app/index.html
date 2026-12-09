@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#23262b">
-<title>CartaX · Conta</title>
+<title>CartaX</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
@@ -40,7 +40,7 @@ a{color:var(--sign-hi)}
 form{display:grid;gap:14px}
 .campo{display:grid;gap:6px}
 .campo label{font-weight:700}
-input[type=email],input[type=password],input[type=text]{font:inherit;color:var(--paint);background:var(--asphalt);border:2px solid var(--asphalt-3);border-radius:10px;padding:12px;width:100%}
+input[type=email],input[type=password],input[type=text],select{font:inherit;color:var(--paint);background:var(--asphalt);border:2px solid var(--asphalt-3);border-radius:10px;padding:12px;width:100%}
 input:focus-visible{outline:none;border-color:var(--sign-hi)}
 input[aria-invalid=true]{border-color:var(--red-hi)}
 .codigo{font-family:var(--display);font-size:32px;letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums}
@@ -101,6 +101,36 @@ h3{font-family:var(--display);font-weight:700;font-size:19px;margin:0}
 textarea{font:inherit;color:var(--paint);background:var(--asphalt);border:2px solid var(--asphalt-3);border-radius:10px;padding:12px;width:100%;resize:vertical}
 textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
 .realce{background:rgba(242,182,52,.18);border-radius:4px;padding:0 4px}
+/* Percurso */
+.temas{display:grid;gap:8px}
+.tema{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto auto;gap:3px 12px;align-items:center;text-align:left;width:100%;background:var(--asphalt-2);border:0;border-radius:10px;padding:12px;color:var(--paint)}
+.tema:hover:not(:disabled){background:var(--asphalt-3)}
+.tema:disabled{opacity:.5;cursor:default}
+.tema:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.tema .n{grid-row:1 / span 3;width:42px;height:42px;border-radius:50%;background:var(--sign);color:#fff;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:21px}
+.tema.feito .n{background:var(--ok);color:#0d2416}
+.tema .nome{font-weight:700;line-height:1.25}
+.tema .info{font-size:14px;color:var(--muted)}
+.barra{display:block;height:6px;border-radius:3px;background:var(--asphalt-3);overflow:hidden}
+.barra>span{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.barra.azul>span{background:var(--sign-hi)}
+/* Prática */
+.resp{display:grid;gap:10px}
+.resp button{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start;text-align:left;font:inherit;color:var(--paint);background:var(--asphalt-2);border:2px solid var(--asphalt-3);border-radius:12px;padding:14px;width:100%}
+.resp button:hover:not(:disabled){border-color:var(--sign-hi)}
+.resp button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.resp button:disabled{cursor:default;color:var(--paint)}
+.resp .letra{font-family:var(--display);font-weight:700;font-size:19px;line-height:1.2;color:var(--muted)}
+.resp button.certa{border-color:var(--ok);background:rgba(68,169,109,.16)}
+.resp button.errada{border-color:var(--red-hi);background:rgba(214,61,47,.16)}
+.resp button.apagada{opacity:.5}
+.resp button.a-corrigir{border-color:var(--sign-hi)}
+.veredito{font-family:var(--display);font-weight:800;font-size:26px;line-height:1.1}
+.veredito.certo{color:var(--ok)}
+.veredito.errado{color:var(--red-hi)}
+.cena-pratica svg{width:100%;height:auto;display:block;border-radius:10px}
+.resultado{font-family:var(--display);font-weight:800;font-size:56px;line-height:1;font-variant-numeric:tabular-nums}
+.resultado small{font-size:24px;color:var(--muted);font-weight:700}
 </style>
 </head>
 <body>
@@ -233,10 +263,12 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
       </div>
       <div class="card" id="in-versao"></div>
       <div class="card" id="in-equipa" hidden></div>
-      <div class="card">
+      <div class="card" id="in-percurso">
         <h2>O teu percurso</h2>
-        <p class="muted">Por agora, o percurso abre o protótipo; o progresso ainda fica só neste aparelho. No próximo passo do desenvolvimento passa a ficar guardado na tua conta, com as perguntas aprovadas pelos instrutores.</p>
-        <a class="bt pri" href="../" style="text-align:center;text-decoration:none">Abrir o percurso</a>
+        <p class="muted" id="in-percurso-resumo">A carregar…</p>
+        <span class="barra" aria-hidden="true"><span id="in-percurso-barra"></span></span>
+        <button class="bt pri" id="in-praticar">Praticar</button>
+        <p class="muted small">O simulador «Ao volante» e as missões de perigo ainda estão no <a href="../">protótipo</a>; o que lá fizeres fica só neste aparelho.</p>
       </div>
       <p class="aviso">A CartaX é treino entre aulas: complementa a escola de condução e não a substitui.</p>
     </section>
@@ -283,6 +315,50 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
       <div class="linha"><button class="link" id="rf-anterior">← Anterior</button><button class="link" id="rf-seguinte">Seguinte →</button></div>
     </section>
 
+    <!-- Percurso: temas e progresso -->
+    <section class="ecra" id="ecra-percurso" hidden>
+      <div class="linha"><h1>O teu percurso</h1><button class="link" data-ir="inicio">Voltar</button></div>
+      <p class="muted" id="pc-resumo"></p>
+      <p class="erro" id="pc-erro" role="alert"></p>
+      <div class="temas" id="pc-temas"></div>
+    </section>
+
+    <!-- Prática: uma pergunta de cada vez, corrigida na base de dados -->
+    <section class="ecra" id="ecra-pratica" hidden>
+      <div class="linha"><button class="link" id="pr-sair">← Percurso</button><span class="muted small" id="pr-pos"></span></div>
+      <span class="barra azul" aria-hidden="true"><span id="pr-barra"></span></span>
+      <div><p class="label" id="pr-cab"></p><h2 id="pr-enunciado"></h2></div>
+      <div class="cena-pratica" id="pr-cena" hidden></div>
+      <div class="resp" id="pr-opcoes" role="group" aria-label="Respostas"></div>
+      <p class="erro" id="pr-erro" role="alert"></p>
+      <div class="card" id="pr-correcao" hidden>
+        <p class="veredito" id="pr-veredito"></p>
+        <p id="pr-ajuda"></p>
+        <div><h3>A regra</h3><p id="pr-regra"></p></div>
+        <div id="pr-exemplo-bloco"><h3>Exemplo</h3><p id="pr-exemplo"></p></div>
+        <p class="muted small" id="pr-artigo"></p>
+        <p class="aviso" id="pr-volta" hidden>Esta pergunta volta no fim da ronda.</p>
+      </div>
+      <button class="bt pri" id="pr-seguinte" hidden>Seguinte</button>
+    </section>
+
+    <!-- Fim da ronda -->
+    <section class="ecra" id="ecra-fim" hidden>
+      <div><p class="label" id="fm-tema"></p><h1 id="fm-titulo"></h1></div>
+      <div class="card">
+        <p class="resultado" id="fm-resultado"></p>
+        <p id="fm-texto"></p>
+        <p class="muted small" id="fm-progresso"></p>
+      </div>
+      <div class="card" id="fm-rever" hidden>
+        <h3>Para rever</h3>
+        <p class="muted small">Erraste estas à primeira. Na próxima ronda deste tema aparecem primeiro.</p>
+        <ul class="lista" id="fm-erradas"></ul>
+      </div>
+      <button class="bt pri" id="fm-outra">Praticar outra vez</button>
+      <button class="bt sec" data-ir="percurso">Voltar ao percurso</button>
+    </section>
+
     <!-- Conta -->
     <section class="ecra" id="ecra-conta" hidden>
       <div class="linha"><h1>A minha conta</h1><button class="link" data-ir="inicio">Voltar</button></div>
@@ -293,6 +369,11 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
             <label for="ct-licenca">N.º da licença de instrutor</label>
             <input id="ct-licenca" type="text" autocomplete="off">
             <p class="muted small" id="ct-licenca-estado"></p>
+          </div>
+          <div class="campo">
+            <label for="ct-lingua">Língua das perguntas · Question language</label>
+            <select id="ct-lingua"><option value="pt">Português</option><option value="en">English</option></select>
+            <p class="muted small">As perguntas em inglês aparecem à medida que as traduções forem revistas; até lá, ficam em português. <span lang="en">English questions appear as their translations are reviewed; until then, they stay in Portuguese.</span></p>
           </div>
           <p class="muted small">Email: <span id="ct-email"></span></p>
           <p class="erro" id="ct-erro" role="alert"></p>
@@ -315,6 +396,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
         <button class="bt sec" data-demo="confirmarLicenca">Simular a confirmação da minha licença pela escola</button>
         <button class="bt sec" data-demo="associarEscola">Associar-me como aluno à escola de demonstração</button>
         <button class="bt sec" data-demo="voltarAluno">Voltar a aluno sem escola</button>
+        <button class="bt sec" data-demo="publicarTodas">Publicar as 200 perguntas (simula a revisão feita)</button>
         <button class="bt mau" data-demo="limpar">Apagar todas as contas locais</button>
       </div>
     </section>
@@ -335,7 +417,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
   const $ = (id) => document.getElementById(id);
   let dados = null, sessao = null, inscricao = null, mfaOpcional = false;
 
-  const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "revisao-lista", "revisao-ficha", "conta"];
+  const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "revisao-lista", "revisao-ficha", "percurso", "pratica", "fim", "conta"];
   function mostrar(nome) {
     for (const e of ECRAS) $("ecra-" + e).hidden = e !== nome;
     $("ir-conta").hidden = !(sessao && (nome === "inicio"));
@@ -366,6 +448,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
 
   function pintarInicio() {
     $("in-alcunha").textContent = sessao.perfil.alcunha;
+    resumoPercurso();
     const v = D.versao(sessao);
     $("in-versao").innerHTML = v === "escola"
       ? '<p><span class="selo escola">Versão para escolas</span></p><p>Estás associado à <b></b>. Tens acesso a tudo, sem limites e sem publicidade.</p>'
@@ -671,12 +754,204 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
   $("rf-anterior").addEventListener("click", () => abrirFicha(atualIdx - 1));
   $("rf-seguinte").addEventListener("click", () => abrirFicha(atualIdx + 1));
 
+  // ---------- Percurso e prática ----------
+  const POR_RONDA = 10;
+  let temas = [], pratica = null, ultimoTema = null;
+  const lingua = () => (sessao && sessao.perfil.lingua) || "pt";
+  const soma = (campo) => temas.reduce((a, t) => a + t[campo], 0);
+  const baralhar = (xs) => { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const semPerguntas = () => "Ainda não há perguntas aprovadas pelos instrutores. Aparecem aqui assim que forem aprovadas."
+    + (dados.demo ? " (Modo local: aprova perguntas na revisão ou, na tua conta, usa «Publicar as 200 perguntas».)" : "");
+
+  async function carregarTemas() {
+    const r = await dados.percurso();
+    if (r.erro) { temas = []; return r.erro; }
+    temas = r.temas; return null;
+  }
+
+  async function resumoPercurso() {
+    const erro = await carregarTemas();
+    const disp = soma("disponiveis"), dom = soma("dominadas");
+    $("in-percurso-resumo").textContent = erro || (!disp ? semPerguntas()
+      : !soma("respondidas") ? disp + (disp === 1 ? " pergunta aprovada" : " perguntas aprovadas") + " pelos instrutores. Começa pelo tema 1."
+      : "Dominas " + dom + " de " + disp + " perguntas.");
+    $("in-percurso-barra").style.width = disp ? Math.round((100 * dom) / disp) + "%" : "0";
+  }
+
+  async function abrirPercurso() {
+    if (pratica) fecharPratica();
+    const erro = await carregarTemas();
+    $("pc-erro").textContent = erro || "";
+    const disp = soma("disponiveis");
+    $("pc-resumo").textContent = erro ? "" : !disp ? semPerguntas()
+      : "Dominas " + soma("dominadas") + " de " + disp + " perguntas. Uma pergunta fica dominada quando a tua última resposta a ela está certa.";
+    const box = $("pc-temas"); box.innerHTML = "";
+    for (const t of temas) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "tema";
+      b.innerHTML = '<span class="n"></span><span class="nome"></span><span class="info"></span><span class="barra" aria-hidden="true"><span></span></span>';
+      b.querySelector(".n").textContent = t.tema_n;
+      b.querySelector(".nome").textContent = t.nome;
+      const porRever = t.respondidas - t.dominadas;
+      b.querySelector(".info").textContent = !t.disponiveis ? "Ainda sem perguntas aprovadas"
+        : t.dominadas + " de " + t.disponiveis + " dominadas" + (porRever ? " · " + porRever + " para rever" : "");
+      b.querySelector(".barra > span").style.width = t.disponiveis ? Math.round((100 * t.dominadas) / t.disponiveis) + "%" : "0";
+      if (!t.disponiveis) b.disabled = true;
+      if (t.disponiveis && t.dominadas === t.disponiveis) b.classList.add("feito");
+      b.addEventListener("click", () => comecarTema(t, b));
+      box.appendChild(b);
+    }
+    mostrar("percurso");
+  }
+
+  // Uma ronda: até 10 perguntas, primeiro as que erraste, depois as novas, depois as que já dominas.
+  // As que errares voltam uma vez no fim da ronda.
+  async function comecarTema(t, botao) {
+    $("pc-erro").textContent = "";
+    // No fim da ronda, o erro aparece no percurso (o ecrã do fim não tem onde o mostrar).
+    const falha = async (msg) => { if ($("ecra-percurso").hidden) await abrirPercurso(); $("pc-erro").textContent = msg; };
+    if (botao) botao.disabled = true;
+    try {
+      const rp = await dados.perguntasDoTema(t.nivel, lingua());
+      if (rp.erro) return falha(rp.erro);
+      if (!rp.perguntas.length) return falha("Este tema ainda não tem perguntas aprovadas.");
+      const rs = await dados.iniciarSessao(t.nivel);
+      if (rs.erro) return falha(rs.erro);
+      const grupo = (m) => baralhar(rp.perguntas.filter((q) => (q.minha ?? null) === m));
+      const fila = [...grupo(false), ...grupo(null), ...grupo(true)].slice(0, POR_RONDA);
+      ultimoTema = t;
+      pratica = { tema: t, sessao: rs.sessao, fila, total: fila.length, i: 0, repetidas: new Set(), erradas: [], certas: 0, ocupada: false };
+      mostrarPergunta();
+    } finally { if (botao) botao.disabled = false; }
+  }
+
+  function mostrarPergunta() {
+    const p = pratica, q = p.fila[p.i];
+    p.ocupada = false;
+    $("pr-pos").textContent = (p.i + 1) + " de " + p.fila.length;
+    $("pr-barra").style.width = Math.round((100 * p.i) / p.fila.length) + "%";
+    $("pr-cab").textContent = (p.i >= p.total ? "De novo · " : "") + "Tema " + p.tema.tema_n + " · " + p.tema.nome;
+    $("pr-enunciado").textContent = q.enunciado;
+    $("pr-enunciado").lang = q.lingua === "en" ? "en" : "pt-PT";
+    $("pr-erro").textContent = ""; $("pr-correcao").hidden = true; $("pr-seguinte").hidden = true;
+
+    // Cena desenhada, numa variante ao acaso
+    const cena = $("pr-cena"); cena.innerHTML = ""; cena.hidden = true;
+    const ilu = (q.cenas || []).find((c) => c.tipo === "ilustracao" && c.descricao);
+    if (ilu && window.CartaXCenas) {
+      try {
+        cena.innerHTML = window.CartaXCenas.desenhar(ilu.descricao, { semente: ilu.semente || 1 + Math.floor(Math.random() * 20) }).svg;
+        const svg = cena.querySelector("svg");
+        if (svg) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Cena da pergunta"); }
+        cena.hidden = false;
+      } catch (e) { cena.innerHTML = ""; }
+    }
+
+    const box = $("pr-opcoes"); box.innerHTML = "";
+    baralhar(q.opcoes).forEach((o, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.opcao = o.id;
+      const l = document.createElement("span"); l.className = "letra"; l.textContent = "ABC"[i] || String(i + 1);
+      const t = document.createElement("span"); t.textContent = o.texto;
+      b.append(l, t);
+      b.addEventListener("click", () => escolher(b));
+      box.appendChild(b);
+    });
+    mostrar("pratica");
+  }
+
+  async function escolher(botao) {
+    const p = pratica; if (!p || p.ocupada) return;
+    const q = p.fila[p.i];
+    p.ocupada = true;
+    const botoes = [...$("pr-opcoes").querySelectorAll("button")];
+    botoes.forEach((b) => { b.disabled = true; });
+    botao.classList.add("a-corrigir");
+    $("pr-erro").textContent = "";
+    const r = await dados.responder(p.sessao, q.versao, botao.dataset.opcao, lingua());
+    botao.classList.remove("a-corrigir");
+    if (r.erro) {
+      $("pr-erro").textContent = r.erro;
+      if (/terminou/.test(r.erro)) { pratica = null; return; }
+      botoes.forEach((b) => { b.disabled = false; }); p.ocupada = false;   // falha de rede: pode tentar de novo
+      return;
+    }
+    for (const b of botoes) {
+      if (b.dataset.opcao === r.opcao_certa) b.classList.add("certa");
+      else if (b === botao) b.classList.add("errada");
+      else b.classList.add("apagada");
+    }
+    if (r.tentativa === 1) { if (r.certa) p.certas++; else p.erradas.push(q); }
+    const volta = !r.certa && !p.repetidas.has(q.versao);
+    if (volta) { p.repetidas.add(q.versao); p.fila.push(q); }
+    $("pr-veredito").textContent = r.certa ? "Certo!" : "Não é bem assim.";
+    $("pr-veredito").className = "veredito " + (r.certa ? "certo" : "errado");
+    $("pr-ajuda").textContent = r.ajuda || "";
+    $("pr-ajuda").hidden = !r.ajuda;
+    $("pr-regra").textContent = r.regra || "";
+    $("pr-exemplo").textContent = r.exemplo || "";
+    $("pr-exemplo-bloco").hidden = !r.exemplo;
+    $("pr-artigo").textContent = r.artigo ? "Base legal: " + r.artigo : "";
+    $("pr-volta").hidden = !volta;
+    $("pr-correcao").hidden = false;
+    $("pr-barra").style.width = Math.round((100 * (p.i + 1)) / p.fila.length) + "%";
+    $("pr-pos").textContent = (p.i + 1) + " de " + p.fila.length;
+    const seg = $("pr-seguinte");
+    seg.textContent = p.i + 1 < p.fila.length ? "Seguinte" : "Ver o resultado";
+    seg.hidden = false; seg.focus({ preventScroll: true });
+    $("pr-correcao").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  $("pr-seguinte").addEventListener("click", async () => {
+    const p = pratica; if (!p) return abrirPercurso();
+    p.i++;
+    if (p.i < p.fila.length) return mostrarPergunta();
+    $("pr-seguinte").disabled = true;
+    try { await terminarRonda(); } finally { $("pr-seguinte").disabled = false; }
+  });
+
+  // Sair a meio: fecha a sessão com o que foi respondido.
+  function fecharPratica() { const p = pratica; pratica = null; if (p) dados.terminarSessao(p.sessao); }
+  $("pr-sair").addEventListener("click", () => abrirPercurso());
+
+  async function terminarRonda() {
+    const p = pratica; pratica = null;
+    await dados.terminarSessao(p.sessao);
+    const n = p.total, c = p.certas;
+    $("fm-tema").textContent = "Tema " + p.tema.tema_n + " · " + p.tema.nome;
+    $("fm-titulo").textContent = c === n ? "Ronda perfeita!" : c >= Math.ceil(n * 0.7) ? "Bom trabalho" : "Continua a praticar";
+    $("fm-resultado").innerHTML = ""; $("fm-resultado").append(String(c));
+    const de = document.createElement("small"); de.textContent = " / " + n; $("fm-resultado").appendChild(de);
+    $("fm-texto").textContent = "Acertaste " + c + " de " + n + (n === 1 ? " pergunta" : " perguntas") + " à primeira.";
+    const ul = $("fm-erradas"); ul.innerHTML = "";
+    for (const q of p.erradas) { const li = document.createElement("li"); li.style.display = "block"; li.textContent = q.enunciado; ul.appendChild(li); }
+    $("fm-rever").hidden = !p.erradas.length;
+    $("fm-progresso").textContent = "";
+    mostrar("fim");
+    if (!(await carregarTemas())) {
+      const t = temas.find((x) => x.nivel === p.tema.nivel);
+      if (t) { ultimoTema = t; $("fm-progresso").textContent = "Neste tema dominas " + t.dominadas + " de " + t.disponiveis + " perguntas."; }
+    }
+  }
+
+  $("fm-outra").addEventListener("click", () => { if (ultimoTema) comecarTema(ultimoTema, $("fm-outra")); });
+  $("in-praticar").addEventListener("click", abrirPercurso);
+
+  // Teclado na prática: A, B, C (ou 1, 2, 3) escolhem a resposta.
+  document.addEventListener("keydown", (ev) => {
+    if ($("ecra-pratica").hidden || !pratica || pratica.ocupada || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const i = "abc".indexOf(ev.key.toLowerCase()) >= 0 ? "abc".indexOf(ev.key.toLowerCase()) : "123".indexOf(ev.key);
+    const b = $("pr-opcoes").querySelectorAll("button")[i];
+    if (i >= 0 && b && !b.disabled) { ev.preventDefault(); b.click(); }
+  });
+
   // ---------- Conta ----------
   async function abrirConta() {
     sessao = await dados.sessao();
     if (!sessao) return atualizar();
     $("ct-alcunha").value = sessao.perfil.alcunha || "";
     $("ct-email").textContent = sessao.email;
+    $("ct-lingua").value = sessao.perfil.lingua || "pt";
     $("ct-ok").hidden = true; $("ct-erro").textContent = ""; $("ct-mfa-erro").textContent = "";
     const equipa = D.eEquipa(sessao);
     $("ct-licenca-campo").hidden = !equipa;
@@ -713,6 +988,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     if (a.length < 2) { $("ct-erro").textContent = "Escolhe uma alcunha entre 2 e 30 caracteres."; return; }
     const campos = { alcunha: a };
     if (D.eEquipa(sessao)) campos.licenca_instrutor = $("ct-licenca").value.trim() || null;
+    if ($("ct-lingua").value !== (sessao.perfil.lingua || "pt")) campos.lingua = $("ct-lingua").value;
     const r = await dados.alterarPerfil(campos);
     if (r.erro) { $("ct-erro").textContent = r.erro; return; }
     await abrirConta(); $("ct-ok").hidden = false;
@@ -723,7 +999,11 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
 
   document.addEventListener("click", async (ev) => {
     const ir = ev.target.closest("[data-ir]");
-    if (ir) { if (ir.dataset.ir === "inicio") return atualizar(); return mostrar(ir.dataset.ir); }
+    if (ir) {
+      if (ir.dataset.ir === "inicio") return atualizar();
+      if (ir.dataset.ir === "percurso") return abrirPercurso();
+      return mostrar(ir.dataset.ir);
+    }
     const acao = ev.target.closest("[data-acao=sair], #mi-sair");
     if (acao) { await dados.sair(); sessao = null; return mostrar("entrar"); }
     const demo = ev.target.closest("[data-demo]");

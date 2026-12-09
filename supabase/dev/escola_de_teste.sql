@@ -26,7 +26,8 @@ where s.nipc = '999999990' and u.email = 'EMAIL_DO_ALUNO@exemplo.pt'
 update profiles set revisor_certificado = true, licenca_confirmada_em = now()
 where id = (select id from auth.users where email = 'EMAIL_DO_INSTRUTOR@exemplo.pt');
 
--- 5. (Opcional) Limpar as revisões de teste e voltar a pôr as 200 perguntas em revisão.
+-- 5. (Opcional) Limpar as revisões e as práticas de teste e voltar a pôr as 200 perguntas em revisão.
+-- delete from lesson_sessions;   -- só depois da 0004; apaga também as respostas
 -- delete from reviews;
 -- update questions set versao_publicada_id = null;
 -- update question_versions set estado = 'em_revisao', revisor_id = null, aprovada_em = null where estado in ('publicada', 'a_rever');

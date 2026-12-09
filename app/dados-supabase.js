@@ -1,12 +1,12 @@
 /* CartaX · adaptador Supabase: contas reais no Supabase Auth e dados na base de dados.
-   Só usa a chave pública (anon), feita para estar no browser; o que cada pessoa pode
+   Só usa a chave publicável, feita para estar no browser; o que cada pessoa pode
    ler e escrever é decidido pelas regras de acesso da base de dados
    (supabase/migrations/0002_contas_mfa.sql). */
 (function (raiz) {
   "use strict";
 
   // Mensagens do Supabase Auth em português, para o aluno perceber o que fazer.
-  function traduzir(erro) {
+  function traduzir(erro, opcoes = {}) {
     const m = String((erro && (erro.message || erro.msg)) || erro || "");
     if (/already registered|already been registered/i.test(m)) return "Já existe uma conta com este email.";
     if (/invalid login credentials/i.test(m)) return "Email ou password errados.";
@@ -18,9 +18,14 @@
     if (/invalid totp|invalid code|expired/i.test(m)) return "Código errado ou expirado. Experimenta o código que aparece agora na app.";
     if (/rate limit|too many/i.test(m)) return "Demasiadas tentativas. Espera um pouco e tenta de novo.";
     if (/aal2|assurance level/i.test(m)) return "Confirma primeiro com um código da app autenticadora.";
+    if (/sem acesso/i.test(m) && opcoes.sessaoDePratica) return "Esta sessão já terminou. Volta ao percurso e começa outra.";
     if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
-    if (/could not find the function|PGRST202/i.test(m)) return "A base de dados ainda não tem a revisão. Corre o script 0003 no SQL Editor do Supabase.";
-    if (/já não está em revisão|corrigido|escreveu|Decisão inválida|não encontrada/i.test(m)) return m;
+    if (/could not find the function|PGRST202/i.test(m)) {
+      return /percurso|perguntas_do_tema|iniciar_sessao|responder|terminar_sessao/.test(m)
+        ? "A base de dados ainda não tem o percurso. Corre o script 0004 no SQL Editor do Supabase."
+        : "A base de dados ainda não tem a revisão. Corre o script 0003 no SQL Editor do Supabase.";
+    }
+    if (/já não está em revisão|corrigido|escreveu|Decisão inválida|não encontrada|não está disponível|Resposta inválida/i.test(m)) return m;
     return m || "Ocorreu um erro. Tenta de novo.";
   }
 
@@ -28,6 +33,14 @@
     const sb = cliente || raiz.supabase.createClient(url, chave, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
+    // O perfil, com a língua preferida (migração 0004). Sem a 0004, lê o resto e fica em português.
+    const CAMPOS_PERFIL = "alcunha, declara_16_anos, aceitou_termos_em, versao_termos, licenca_instrutor, revisor_certificado, papel_plataforma";
+    async function lerPerfil(id) {
+      const r = await sb.from("profiles").select(CAMPOS_PERFIL + ", lingua").eq("id", id).maybeSingle();
+      if (!r.error) return r;
+      const s = await sb.from("profiles").select(CAMPOS_PERFIL).eq("id", id).maybeSingle();
+      return { ...s, data: s.data ? { ...s.data, lingua: "pt" } : s.data };
+    }
     const enderecoApp = () => (raiz.location ? raiz.location.origin + raiz.location.pathname : "");
 
     return {
@@ -70,7 +83,7 @@
         if (!session) return null;
         const u = session.user;
         const [perfil, papeis, insc, nivel, fatores] = await Promise.all([
-          sb.from("profiles").select("alcunha, declara_16_anos, aceitou_termos_em, versao_termos, licenca_instrutor, revisor_certificado, papel_plataforma").eq("id", u.id).maybeSingle(),
+          lerPerfil(u.id),
           sb.from("school_members").select("perfil, school_id, schools(nome)").eq("user_id", u.id).eq("ativo", true),
           sb.from("enrollments").select("school_id, schools(nome)").eq("student_id", u.id).eq("estado", "ativa").maybeSingle(),
           sb.auth.mfa.getAuthenticatorAssuranceLevel(),
@@ -78,7 +91,7 @@
         ]);
         return {
           id: u.id, email: u.email,
-          perfil: perfil.data || { alcunha: "", declara_16_anos: false },
+          perfil: perfil.data ? { lingua: "pt", ...perfil.data } : { alcunha: "", declara_16_anos: false, lingua: "pt" },
           papeis: (papeis.data || []).map((p) => ({ escola: p.school_id, nomeEscola: p.schools && p.schools.nome, perfil: p.perfil })),
           escolaAluno: insc.data ? { id: insc.data.school_id, nome: insc.data.schools && insc.data.schools.nome } : null,
           aal: (nivel.data && nivel.data.currentLevel) || "aal1",
@@ -144,6 +157,33 @@
       async rever(versao, decisao, comentario) {
         const { data, error } = await sb.rpc("rever_pergunta", { versao, decisao, comentario: comentario || null });
         return error ? { erro: traduzir(error) } : { ok: true, resultado: data };
+      },
+
+      // ---------- Percurso (funções da migração 0004) ----------
+      // A correção é feita na base de dados: o browser só recebe a resposta certa depois de o aluno responder.
+      async percurso() {
+        const { data, error } = await sb.rpc("percurso");
+        return error ? { erro: traduzir(error) } : { ok: true, temas: data || [] };
+      },
+
+      async perguntasDoTema(nivel, lingua = "pt") {
+        const { data, error } = await sb.rpc("perguntas_do_tema", { nivel, lingua_pedida: lingua });
+        return error ? { erro: traduzir(error) } : { ok: true, perguntas: data || [] };
+      },
+
+      async iniciarSessao(nivel) {
+        const { data, error } = await sb.rpc("iniciar_sessao", { nivel });
+        return error ? { erro: traduzir(error) } : { ok: true, sessao: data };
+      },
+
+      async responder(sessao, versao, opcao, lingua = "pt") {
+        const { data, error } = await sb.rpc("responder", { sessao, versao, opcao, lingua_pedida: lingua });
+        return error ? { erro: traduzir(error, { sessaoDePratica: true }) } : { ok: true, ...data };
+      },
+
+      async terminarSessao(sessao) {
+        const { data, error } = await sb.rpc("terminar_sessao", { sessao });
+        return error ? { erro: traduzir(error, { sessaoDePratica: true }) } : { ok: true, pct: data == null ? null : Number(data) };
       },
 
       aoMudar(f) {

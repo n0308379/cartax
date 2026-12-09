@@ -16,6 +16,8 @@
     return null;
   }
   const numeros = (c) => c.split(".").map(Number);
+  const todasAsPerguntas = (c) => [...c.banco, ...c.semCena].sort((a, b) => { const x = numeros(a.id), y = numeros(b.id); return x[0] - y[0] || x[1] - y[1]; });
+  const tipoCena = (q) => (q.cena ? "ilustracao" : /fotografia/i.test(q.imagem || "") ? "fotografia" : null);
 
   function criar(opcoes = {}) {
     const memoria = {};
@@ -41,6 +43,17 @@
     // Como pode_rever() na base: equipa de uma escola (instrutor, revisor ou admin), com o segundo fator.
     const podeRever = (d, u) => !!u && d.sessao.aal === "aal2" && u.papeis.some((p) => ["instrutor", "revisor", "admin"].includes(p.perfil));
     const estadoDe = (d, codigo) => (d.estados || {})[codigo] || "em_revisao";
+    // Progresso de cada conta deste browser: sessões e respostas.
+    const progressoDe = (d, u) => {
+      d.progresso = d.progresso || {};
+      return (d.progresso[u.id] = d.progresso[u.id] || { sessoes: {}, respostas: [] });
+    };
+    // A resposta mais recente a cada pergunta: true (certa) ou false (errada).
+    const ultimasRespostas = (d, u) => {
+      const r = {};
+      for (const x of ((d.progresso || {})[u.id] || { respostas: [] }).respostas) r[x.codigo] = x.certa;
+      return r;
+    };
 
     return {
       modo: "local",
@@ -54,7 +67,7 @@
         const u = {
           id: id(), email: em, sal: id(), criado_em: new Date().toISOString(),
           perfil: { alcunha: alcunha.trim(), declara_16_anos: !!declara16, aceitou_termos_em: aceitaTermos ? new Date().toISOString() : null,
-                    versao_termos: versaoTermos, licenca_instrutor: null, revisor_certificado: false, papel_plataforma: null },
+                    versao_termos: versaoTermos, licenca_instrutor: null, revisor_certificado: false, papel_plataforma: null, lingua: "pt" },
           fatores: [], papeis: [], escolaAluno: null,
         };
         u.hash = await hash(password, u.sal);
@@ -80,7 +93,7 @@
         const d = ler(); const u = atual(d);
         if (!u) return null;
         return {
-          id: u.id, email: u.email, perfil: { ...u.perfil },
+          id: u.id, email: u.email, perfil: { lingua: "pt", ...u.perfil },
           papeis: u.papeis.map((p) => ({ ...p })),
           escolaAluno: u.escolaAluno ? { ...u.escolaAluno } : null,
           aal: d.sessao.aal,
@@ -91,8 +104,9 @@
       async alterarPerfil(campos) {
         const d = ler(); const u = atual(d);
         if (!u) return { erro: "Sessão terminada." };
-        const permitidos = ["alcunha", "licenca_instrutor", "declara_16_anos", "aceitou_termos_em", "versao_termos"];
+        const permitidos = ["alcunha", "licenca_instrutor", "declara_16_anos", "aceitou_termos_em", "versao_termos", "lingua"];
         for (const k of Object.keys(campos)) if (!permitidos.includes(k)) return { erro: "Campo não permitido: " + k };
+        if ("lingua" in campos && !["pt", "en"].includes(campos.lingua)) return { erro: "Língua inválida." };
         if ("licenca_instrutor" in campos && campos.licenca_instrutor !== u.perfil.licenca_instrutor) u.perfil.revisor_certificado = false;
         Object.assign(u.perfil, campos);
         gravar(d); return { ok: true };
@@ -142,13 +156,12 @@
         if (!podeRever(d, u)) return { ok: true, lista: [] };
         const c = opcoes.conteudo || conteudoDoSite();
         if (!c) return { erro: "As perguntas não foram carregadas." };
-        const todas = [...c.banco, ...c.semCena].sort((a, b) => { const x = numeros(a.id), y = numeros(b.id); return x[0] - y[0] || x[1] - y[1]; });
-        return { ok: true, lista: todas.map((q) => {
+        return { ok: true, lista: todasAsPerguntas(c).map((q) => {
           const rs = (d.revisoes || {})[q.id] || [];
           const minhas = rs.filter((r) => r.revisor === u.id);
           return { versao: q.id, codigo: q.id, tema: q.tema, unidade: c.programa.pergunta[q.id] || null,
                    tema_n: numeros(q.id)[0], pergunta_n: numeros(q.id)[1], enunciado: q.enunciado,
-                   estado: estadoDe(d, q.id), tipo_cena: q.cena ? "ilustracao" : /fotografia/i.test(q.imagem || "") ? "fotografia" : null,
+                   estado: estadoDe(d, q.id), tipo_cena: tipoCena(q),
                    aprovacoes: rs.filter((r) => r.decisao === "aprovada").length, pedidos: rs.filter((r) => r.decisao === "alteracao").length,
                    minha: minhas.length ? minhas[minhas.length - 1].decisao : null };
         }) };
@@ -165,7 +178,7 @@
         return { ok: true, pergunta: {
           versao: q.id, codigo: q.id, tema: q.tema, unidade: c.programa.pergunta[q.id] || null, estado: estadoDe(d, q.id),
           enunciado: q.enunciado, regra: e.explicacao, artigo: e.artigo, exemplo: e.exemplo,
-          tipo_cena: q.cena ? "ilustracao" : /fotografia/i.test(q.imagem || "") ? "fotografia" : null,
+          tipo_cena: tipoCena(q),
           opcoes: q.opcoes.map(([texto, certa], i) => ({ ordem: i + 1, texto, correta: !!certa, explicacao: certa ? null : (e.erradas || {})[String(++k)] })),
           cenas: q.cena ? [{ tipo: "ilustracao", descricao: q.cena, elementos_criticos: q.cena.elementos_criticos || [] }]
                : /fotografia/i.test(q.imagem || "") ? [{ tipo: "fotografia", prompt: q.imagem.replace(/^Fotografia IA\s*·\s*/i, "") }] : [],
@@ -192,6 +205,86 @@
         return { ok: true, resultado };
       },
 
+      // ---------- Percurso (as mesmas regras da migração 0004) ----------
+      // Publicadas são as aprovadas na revisão feita neste browser (ou todas, com demo.publicarTodas).
+      // Não há traduções no modo local: tudo fica em português.
+      async percurso() {
+        const d = ler(); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const c = opcoes.conteudo || conteudoDoSite();
+        if (!c) return { erro: "As perguntas não foram carregadas." };
+        const ultima = ultimasRespostas(d, u);
+        const temas = new Map();
+        for (const q of todasAsPerguntas(c)) {
+          const n = numeros(q.id)[0];
+          if (!temas.has(n)) temas.set(n, { nivel: "tema-" + n, tema_n: n, nome: q.tema, disponiveis: 0, respondidas: 0, dominadas: 0 });
+          if (estadoDe(d, q.id) !== "publicada") continue;
+          const t = temas.get(n);
+          t.disponiveis++;
+          if (q.id in ultima) { t.respondidas++; if (ultima[q.id]) t.dominadas++; }
+        }
+        return { ok: true, temas: [...temas.values()] };
+      },
+
+      async perguntasDoTema(nivel) {
+        const d = ler(); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const c = opcoes.conteudo || conteudoDoSite();
+        if (!c) return { erro: "As perguntas não foram carregadas." };
+        const ultima = ultimasRespostas(d, u);
+        const n = Number(String(nivel).replace("tema-", ""));
+        return { ok: true, perguntas: todasAsPerguntas(c)
+          .filter((q) => numeros(q.id)[0] === n && estadoDe(d, q.id) === "publicada")
+          .map((q) => ({
+            versao: q.id, codigo: q.id, tema: q.tema, unidade: c.programa.pergunta[q.id] || null, tipo_cena: tipoCena(q),
+            ordem: numeros(q.id)[1], lingua: "pt", enunciado: q.enunciado, minha: q.id in ultima ? ultima[q.id] : null,
+            opcoes: q.opcoes.map(([texto], i) => ({ id: q.id + "#" + (i + 1), texto })),
+            cenas: q.cena ? [{ tipo: "ilustracao", descricao: q.cena, semente: null, ficheiro: null }]
+                 : tipoCena(q) === "fotografia" ? [{ tipo: "fotografia", descricao: null, semente: null, ficheiro: null }] : [],
+          })) };
+      },
+
+      async iniciarSessao(nivel) {
+        const d = ler(); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const p = progressoDe(d, u);
+        const s = id();
+        p.sessoes[s] = { nivel, inicio: new Date().toISOString(), fim: null, pct: null };
+        gravar(d);
+        return { ok: true, sessao: s };
+      },
+
+      async responder(sessao, versao, opcao) {
+        const d = ler(); const u = atual(d);
+        const p = u && progressoDe(d, u);
+        if (!p || !p.sessoes[sessao] || p.sessoes[sessao].fim) return { erro: "Esta sessão já terminou. Volta ao percurso e começa outra." };
+        const c = opcoes.conteudo || conteudoDoSite();
+        const q = c && todasAsPerguntas(c).find((x) => x.id === versao);
+        if (!q || estadoDe(d, q.id) !== "publicada") return { erro: "Esta pergunta não está disponível." };
+        const i = Number(String(opcao).split("#")[1]) - 1;
+        if (String(opcao).split("#")[0] !== q.id || !q.opcoes[i]) return { erro: "Resposta inválida." };
+        const certa = !!q.opcoes[i][1];
+        const tentativa = p.respostas.filter((r) => r.sessao === sessao && r.codigo === q.id).length + 1;
+        p.respostas.push({ sessao, codigo: q.id, opcao, certa, tentativa, em: new Date().toISOString() });
+        gravar(d);
+        const e = c.explicacoes[q.id] || {};
+        const errada = q.opcoes.slice(0, i + 1).filter((o) => !o[1]).length;   // é a 1.ª, 2.ª… errada
+        return { ok: true, certa, tentativa, opcao_certa: q.id + "#" + (q.opcoes.findIndex((o) => o[1]) + 1),
+                 ajuda: certa ? null : (e.erradas || {})[String(errada)] || null,
+                 regra: e.explicacao || null, artigo: e.artigo || null, exemplo: e.exemplo || null };
+      },
+
+      async terminarSessao(sessao) {
+        const d = ler(); const u = atual(d);
+        const p = u && progressoDe(d, u);
+        if (!p || !p.sessoes[sessao]) return { erro: "Sessão não encontrada." };
+        const primeiras = p.respostas.filter((r) => r.sessao === sessao && r.tentativa === 1);
+        const pct = primeiras.length ? Math.round((10000 * primeiras.filter((r) => r.certa).length) / primeiras.length) / 100 : null;
+        Object.assign(p.sessoes[sessao], { fim: p.sessoes[sessao].fim || new Date().toISOString(), pct });
+        gravar(d);
+        return { ok: true, pct };
+      },
+
       aoMudar(f) { ouvintes.add(f); return () => ouvintes.delete(f); },
 
       // Só no modo local: atalhos para experimentar os vários tipos de conta.
@@ -209,6 +302,12 @@
         associarEscola() {
           const d = ler(); const u = atual(d); if (!u) return;
           u.escolaAluno = { id: ESCOLA_DEMO.id, nome: ESCOLA_DEMO.nome };
+          gravar(d); avisar("USER_UPDATED");
+        },
+        publicarTodas() {   // simula a revisão feita: todas as perguntas ficam disponíveis no percurso
+          const d = ler(); d.estados = d.estados || {};
+          const c = opcoes.conteudo || conteudoDoSite(); if (!c) return;
+          for (const q of todasAsPerguntas(c)) d.estados[q.id] = "publicada";
           gravar(d); avisar("USER_UPDATED");
         },
         voltarAluno() {
