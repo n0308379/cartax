@@ -572,5 +572,47 @@
     await pintarEscolas();
   }); });
 
+  // ---------- Conta: os meus dados (RGPD) ----------
+  const cartaoDados = el("div", "card"); cartaoDados.id = "ct-dados";
+  cartaoDados.innerHTML = '<h2>Os teus dados</h2>'
+    + '<p class="muted small">Podes descarregar tudo o que a CartaX guarda sobre ti, num ficheiro, ou apagar a tua conta.</p>'
+    + '<button class="bt sec" id="ct-exportar" type="button">Descarregar os meus dados</button>'
+    + '<p class="erro" id="ct-dados-erro" role="alert"></p>'
+    + '<details id="ct-apagar-bloco"><summary class="muted small">Apagar a minha conta</summary>'
+    + '<p class="muted small">Apaga a conta, o progresso, o simulador e as missões, e tira-te da escola. Não se desfaz.</p>'
+    + '<p class="aviso" id="ct-apagar-motivo" hidden></p>'
+    + '<div class="campo"><label for="ct-apagar-conf">Escreve APAGAR para confirmar</label><input id="ct-apagar-conf" type="text" autocomplete="off"></div>'
+    + '<button class="bt mau" id="ct-apagar" type="button">Apagar a minha conta</button></details>';
+  $("ct-mfa-adicionar").closest(".card").after(cartaoDados);
+  app.naConta.push(async () => {
+    $("ct-dados-erro").textContent = ""; $("ct-apagar-conf").value = "";
+    const r = dados().porqueNaoApagar ? await dados().porqueNaoApagar() : { motivo: null };
+    $("ct-apagar-motivo").textContent = r.motivo || ""; $("ct-apagar-motivo").hidden = !r.motivo;
+    $("ct-apagar").disabled = !!r.motivo; $("ct-apagar-conf").disabled = !!r.motivo;
+  });
+  $("ct-exportar").addEventListener("click", async () => {
+    $("ct-dados-erro").textContent = "";
+    const r = await dados().exportarOsMeusDados();
+    if (r.erro) { $("ct-dados-erro").textContent = r.erro; return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(r.dados, null, 2)], { type: "application/json" }));
+    a.download = "cartax-os-meus-dados-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
+  $("ct-apagar").addEventListener("click", async () => {
+    $("ct-dados-erro").textContent = "";
+    if ($("ct-apagar-conf").value.trim() !== "APAGAR") { $("ct-dados-erro").textContent = "Escreve APAGAR para confirmar."; return; }
+    $("ct-apagar").disabled = true;
+    try {
+      const r = await dados().apagarAMinhaConta("APAGAR");
+      if (r.erro) { $("ct-dados-erro").textContent = r.erro; return; }
+      await app.atualizar();
+      const aviso = el("p", "aviso aviso-ok", "A tua conta foi apagada."); aviso.id = "aviso-apagada";
+      document.getElementById("ecra-entrar").prepend(aviso);
+      setTimeout(() => aviso.remove(), 15000);
+    } finally { $("ct-apagar").disabled = false; }
+  });
+
   Object.assign(app.abrir, { alunos: abrirAlunos, codigos: abrirCodigos, equipa: abrirEquipa, escolas: abrirEscolas });
 })();

@@ -278,6 +278,16 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   const pq12 = (await F.perguntasDoTema("tema-1")).perguntas.find((q) => q.codigo === "1.2");
   t("o aluno pratica a versão nova", pq12.enunciado, "1.2 revista");
 
+  // Os meus dados no modo local (0008)
+  await F.sair(); await F.registar({ email: "aluna@x.pt", password: "abcdef12", alcunha: "Aluna", declara16: true, aceitaTermos: true });
+  const ex = (await F.exportarOsMeusDados()).dados;
+  t("exportar os meus dados", [ex.conta.email, ex.conta.alcunha, Array.isArray(ex.sessoes)], ["aluna@x.pt", "Aluna", true]);
+  t("apagar pede confirmação", (await F.apagarAMinhaConta("sim")).erro, "Escreve APAGAR para confirmar.");
+  t("apagar a conta termina a sessão", [(await F.apagarAMinhaConta("APAGAR")).ok, await F.sessao()], [true, null]);
+  t("a conta apagada já não entra", !!(await F.entrar({ email: "aluna@x.pt", password: "abcdef12" })).erro, true);
+  await F.entrar({ email: "ana@x.pt", password: "abcdef12" });
+  t("quem reviu não apaga pela app", !!(await F.porqueNaoApagar()).motivo, true);
+
   // Escolas no modo Supabase (cliente simulado): chama as funções da 0005
   const re = [];
   const SE = Supa.criar({ cliente: { ...cliente, rpc: (nome, args) => { re.push([nome, args]);

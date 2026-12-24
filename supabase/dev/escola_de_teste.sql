@@ -1,5 +1,6 @@
 -- CartaX · SÓ PARA O PROJETO DE DESENVOLVIMENTO (cartax-dev). Nunca correr em produção.
--- Enquanto não há backoffice nem convites, isto simula-os para testar a app com o Supabase.
+-- Desde a 0005 há convites e códigos na app (a CartaX cria a escola em «Plataforma CartaX → Escolas»).
+-- Este atalho continua a servir para montar depressa uma escola de teste.
 -- Como usar: criar as contas na app primeiro; trocar os emails abaixo; correr no SQL Editor.
 
 -- 1. Uma escola de teste (ativa).

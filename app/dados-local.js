@@ -346,6 +346,50 @@
         return { ok: true, pct };
       },
 
+      // ---------- Os meus dados (0008) ----------
+      async exportarOsMeusDados() {
+        const d = listas(ler()); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const p = (d.progresso || {})[u.id] || { sessoes: {}, respostas: [] };
+        const t = (d.treino || {})[u.id] || { simulador: [], missoes: [] };
+        const nomeEscola = (id) => (d.escolas[id] || {}).nome;
+        return { ok: true, dados: {
+          exportado_em: agora(),
+          conta: { email: u.email, criada_em: u.criado_em, ...u.perfil },
+          escolas_como_aluno: d.inscricoes.filter((i) => i.aluno === u.id).map((i) => ({ escola: nomeEscola(i.escola), estado: i.estado, desde: i.aceite, ate: i.terminada, partilha_historico: i.partilha })),
+          equipa: d.membros.filter((m) => m.utilizador === u.id).map((m) => ({ escola: nomeEscola(m.escola), papel: m.perfil, ativo: m.ativo })),
+          sessoes: Object.entries(p.sessoes).map(([sid, x]) => ({ inicio: x.inicio, fim: x.fim, pct_primeira_tentativa: x.pct,
+            respostas: p.respostas.filter((r) => r.sessao === sid).map((r) => ({ pergunta: r.codigo, certa: r.certa, tentativa: r.tentativa, em: r.em })) })),
+          simulador: t.simulador, missoes: t.missoes,
+          consultas_ao_meu_progresso: (await this.consultasAoMeuProgresso()).consultas,
+          revisoes_que_fiz: Object.entries(d.revisoes || {}).flatMap(([codigo, rs]) => rs.filter((r) => r.revisor === u.id).map((r) => ({ pergunta: codigo, decisao: r.decisao, comentario: r.comentario, em: r.criado_em }))),
+        } };
+      },
+      async porqueNaoApagar() {
+        const d = listas(ler()); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const reviu = Object.values(d.revisoes || {}).some((rs) => rs.some((r) => r.revisor === u.id)) || Object.values(d.correcoes || {}).some((k) => k.autor === u.id);
+        if (reviu) return { ok: true, motivo: "A tua conta tem revisões ou textos de perguntas registados, que fazem parte do histórico do conteúdo. Escreve à CartaX (skyxlee.eunice.lee@gmail.com): retiramos os teus dados pessoais e o histórico fica anónimo." };
+        const unico = d.membros.some((m) => m.utilizador === u.id && m.ativo && m.perfil === "admin" && d.membros.filter((x) => x.escola === m.escola && x.ativo && x.perfil === "admin").length === 1);
+        return { ok: true, motivo: unico ? "És o único administrador de uma escola. Convida outro administrador antes de apagares a conta." : null };
+      },
+      async apagarAMinhaConta(confirmacao) {
+        const d = listas(ler()); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        if (confirmacao !== "APAGAR") return { erro: "Escreve APAGAR para confirmar." };
+        const m = (await this.porqueNaoApagar()).motivo;
+        if (m) return { erro: m };
+        delete d.utilizadores[u.id];
+        d.membros = d.membros.filter((x) => x.utilizador !== u.id);
+        d.inscricoes = d.inscricoes.filter((x) => x.aluno !== u.id);
+        d.atribuicoes = d.atribuicoes.filter((x) => x.aluno !== u.id && x.instrutor !== u.id);
+        if (d.progresso) delete d.progresso[u.id];
+        if (d.treino) delete d.treino[u.id];
+        registar(d, u, "apagar_conta", null);
+        d.sessao = null; gravar(d); avisar("SIGNED_OUT");
+        return { ok: true };
+      },
+
       // ---------- Simulador e missões (0007) ----------
       async registarSimulador({ cenario, decisoes, certas, total }) {
         const d = ler(); const u = atual(d);

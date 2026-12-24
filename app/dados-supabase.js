@@ -21,7 +21,8 @@
     if (/sem acesso/i.test(m) && opcoes.sessaoDePratica) return "Esta sessão já terminou. Volta ao percurso e começa outra.";
     if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
     if (/could not find the function|PGRST202/i.test(m)) {
-      const script = /registar_simulador|registar_missao|treino_do_aluno/.test(m) ? ["o simulador e as missões", "0007"]
+      const script = /exportar_os_meus_dados|apagar_a_minha_conta|porque_nao_apagar/.test(m) ? ["os teus dados", "0008"]
+        : /registar_simulador|registar_missao|treino_do_aluno/.test(m) ? ["o simulador e as missões", "0007"]
         : /pedidos_de_correcao|corrigir|revisoes_por_confirmar|revisao_importada|revisoes_importadas/.test(m) ? ["as correções", "0006"]
         : /criar_escola|escolas_da_plataforma|convid|convite|equipa_da_escola|desativar_membro|codigo|entrar_na_escola|sair_da_escola|partilhar_historico|alunos_da_escola|ficha_aluno|atribuir_instrutor|consultas_ao_meu/.test(m) ? ["as escolas", "0005"]
         : /percurso|perguntas_do_tema|iniciar_sessao|responder|terminar_sessao/.test(m) ? ["o percurso", "0004"] : ["a revisão", "0003"];
@@ -195,6 +196,22 @@
       async terminarSessao(sessao) {
         const { data, error } = await sb.rpc("terminar_sessao", { sessao });
         return error ? { erro: traduzir(error, { sessaoDePratica: true }) } : { ok: true, pct: data == null ? null : Number(data) };
+      },
+
+      // ---------- Os meus dados (RGPD, funções da migração 0008) ----------
+      async exportarOsMeusDados() {
+        const r = await chamar("exportar_os_meus_dados", {});
+        return r.erro ? r : { ok: true, dados: r.data };
+      },
+      async porqueNaoApagar() {
+        const r = await chamar("porque_nao_apagar", {});
+        return r.erro ? r : { ok: true, motivo: r.data || null };
+      },
+      async apagarAMinhaConta(confirmacao) {
+        const r = await chamar("apagar_a_minha_conta", { confirmacao });
+        if (r.erro) return r;
+        await sb.auth.signOut({ scope: "local" });   // a conta já não existe: limpa a sessão deste browser
+        return { ok: true };
       },
 
       // ---------- Simulador e missões (funções da migração 0007) ----------
