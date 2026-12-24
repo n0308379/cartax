@@ -346,6 +346,32 @@
         return { ok: true, pct };
       },
 
+      // ---------- Simulador e missões (0007) ----------
+      async registarSimulador({ cenario, decisoes, certas, total }) {
+        const d = ler(); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        if (!(total >= 1 && total <= 30 && certas >= 0 && certas <= total) || !String(cenario || "").trim()) return { erro: "Resultado inválido." };
+        d.treino = d.treino || {}; const t = (d.treino[u.id] = d.treino[u.id] || { simulador: [], missoes: [] });
+        t.simulador.push({ cenario: String(cenario).trim(), decisoes, certas, total, criado_em: agora() });
+        gravar(d); return { ok: true };
+      },
+      async registarMissao({ missao, detecoes, pontos, maximo }) {
+        const d = ler(); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        if (!(maximo >= 1 && maximo <= 200 && pontos >= 0 && pontos <= maximo) || !String(missao || "").trim()) return { erro: "Resultado inválido." };
+        d.treino = d.treino || {}; const t = (d.treino[u.id] = d.treino[u.id] || { simulador: [], missoes: [] });
+        t.missoes.push({ missao: String(missao).trim(), detecoes, pontos, maximo, criado_em: agora() });
+        gravar(d); return { ok: true };
+      },
+      async treinoDoAluno(aluno) {
+        const d = listas(ler()); const u = atual(d);
+        if (!u || !(u.id === aluno || podeVerAtividade(d, u, aluno, agora()))) return { ok: true, treino: null };
+        const t = (d.treino || {})[aluno] || { simulador: [], missoes: [] };
+        const ver = (x) => podeVerAtividade(d, u, aluno, x.criado_em);
+        const ultimos = (xs) => xs.filter(ver).slice(-10).reverse();
+        return { ok: true, treino: { simulador: ultimos(t.simulador).map(({ decisoes, ...x }) => x), missoes: ultimos(t.missoes).map(({ detecoes, ...x }) => x) } };
+      },
+
       // ---------- Correções das perguntas (0006) ----------
       async pedidosDeCorrecao() {
         const d = ler(); const u = atual(d);
@@ -608,7 +634,9 @@
           return { aluno: i.aluno, alcunha: x.perfil.alcunha, desde: i.aceite, partilha_historico: i.partilha,
                    instrutor: a ? a.instrutor : null, instrutor_alcunha: a ? ((d.utilizadores[a.instrutor] || {}).perfil || {}).alcunha : null,
                    pode_ver: pode, disponiveis,
-                   ultima_atividade: pode ? (resp.length ? resp[resp.length - 1].em : null) : null,
+                   ultima_atividade: pode ? ([...(resp.length ? [resp[resp.length - 1].em] : []),
+                     ...(((d.treino || {})[i.aluno] || { simulador: [], missoes: [] }).simulador.concat(((d.treino || {})[i.aluno] || { missoes: [] }).missoes)
+                       .filter((x) => podeVerAtividade(d, u, i.aluno, x.criado_em)).map((x) => x.criado_em))].sort().pop() || null) : null,
                    respondidas: pode ? Object.keys(ultima).length : null,
                    dominadas: pode ? Object.values(ultima).filter(Boolean).length : null,
                    pct_30_dias: pode && primeiras.length ? Math.round((100 * primeiras.filter((r) => r.certa).length) / primeiras.length) : null };

@@ -97,6 +97,7 @@
       <div class="card"><h2>Progresso por tema</h2><div id="fa-temas" class="temas"></div></div>
       <div class="card"><h2>Para rever</h2><p class="muted small">Perguntas cuja última resposta foi errada.</p><ul class="lista" id="fa-rever"></ul></div>
       <div class="card"><h2>Últimas sessões</h2><ul class="lista" id="fa-sessoes"></ul></div>
+      <div class="card"><h2>Simulador e missões</h2><ul class="lista" id="fa-treino"></ul></div>
       <p class="aviso">Esta consulta ficou registada. O aluno pode ver, na conta dele, quem consultou o seu progresso e quando.</p>
     </section>
 
@@ -474,7 +475,7 @@
   // ---------- Painel: ficha do aluno ----------
   async function abrirFicha(aluno) {
     $("fa-erro").textContent = "";
-    for (const id of ["fa-temas", "fa-rever", "fa-sessoes"]) $(id).innerHTML = "";
+    for (const id of ["fa-temas", "fa-rever", "fa-sessoes", "fa-treino"]) $(id).innerHTML = "";
     const r = await dados().fichaAluno(aluno);
     if (r.erro) { $("al-erro").textContent = r.erro; return; }
     const f = r.ficha;
@@ -515,6 +516,12 @@
       $("fa-sessoes").append(el("li", null, data(s.inicio) + " · " + (s.tema || "Prática") + " · " + s.respostas + (s.respostas === 1 ? " resposta" : " respostas")
         + (s.pct != null ? " · " + Math.round(s.pct) + " % à primeira" : "")));
     }
+    const t = (dados().treinoDoAluno ? await dados().treinoDoAluno(aluno) : { treino: null }).treino || { simulador: [], missoes: [] };
+    const treino = [...t.simulador.map((x) => ({ quando: x.criado_em, texto: "Ao volante · " + x.cenario + " · " + x.certas + " de " + x.total + " decisões certas" })),
+                    ...t.missoes.map((x) => ({ quando: x.criado_em, texto: "Vê o perigo · " + x.missao + " · " + x.pontos + (x.maximo ? " de " + x.maximo : "") + " pontos" }))]
+      .sort((a, b) => (a.quando < b.quando ? 1 : -1)).slice(0, 12);
+    if (!treino.length) $("fa-treino").append(el("li", "muted small", "Ainda sem resultados guardados na conta."));
+    for (const x of treino) $("fa-treino").append(el("li", null, data(x.quando) + " · " + x.texto));
     app.mostrar("ficha");
   }
   $("fa-voltar").addEventListener("click", () => abrirAlunos());

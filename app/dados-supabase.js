@@ -21,7 +21,8 @@
     if (/sem acesso/i.test(m) && opcoes.sessaoDePratica) return "Esta sessão já terminou. Volta ao percurso e começa outra.";
     if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
     if (/could not find the function|PGRST202/i.test(m)) {
-      const script = /pedidos_de_correcao|corrigir|revisoes_por_confirmar|revisao_importada|revisoes_importadas/.test(m) ? ["as correções", "0006"]
+      const script = /registar_simulador|registar_missao|treino_do_aluno/.test(m) ? ["o simulador e as missões", "0007"]
+        : /pedidos_de_correcao|corrigir|revisoes_por_confirmar|revisao_importada|revisoes_importadas/.test(m) ? ["as correções", "0006"]
         : /criar_escola|escolas_da_plataforma|convid|convite|equipa_da_escola|desativar_membro|codigo|entrar_na_escola|sair_da_escola|partilhar_historico|alunos_da_escola|ficha_aluno|atribuir_instrutor|consultas_ao_meu/.test(m) ? ["as escolas", "0005"]
         : /percurso|perguntas_do_tema|iniciar_sessao|responder|terminar_sessao/.test(m) ? ["o percurso", "0004"] : ["a revisão", "0003"];
       return "A base de dados ainda não tem " + script[0] + ". Corre o script " + script[1] + " no SQL Editor do Supabase.";
@@ -194,6 +195,14 @@
       async terminarSessao(sessao) {
         const { data, error } = await sb.rpc("terminar_sessao", { sessao });
         return error ? { erro: traduzir(error, { sessaoDePratica: true }) } : { ok: true, pct: data == null ? null : Number(data) };
+      },
+
+      // ---------- Simulador e missões (funções da migração 0007) ----------
+      registarSimulador: ({ cenario, decisoes, certas, total }) => feito("registar_simulador", { cenario, decisoes, certas, total }),
+      registarMissao: ({ missao, detecoes, pontos, maximo }) => feito("registar_missao", { missao, detecoes, pontos, maximo }),
+      async treinoDoAluno(aluno) {
+        const r = await chamar("treino_do_aluno", { aluno });
+        return r.erro ? r : { ok: true, treino: r.data || { simulador: [], missoes: [] } };
       },
 
       // ---------- Correções das perguntas e revisões importadas (funções da migração 0006) ----------
