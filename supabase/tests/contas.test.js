@@ -54,8 +54,8 @@ const { criarBase, relatorio } = require("./base");
     (await como(U.instr, "select count(*)::int n from lesson_sessions", [], "aal1"))[0].n, 0]);
   res.push(["instrutor com 2.º fator vê a atividade do aluno",
     (await como(U.instr, "select count(*)::int n from lesson_sessions", [], "aal2"))[0].n, 1]);
-  res.push(["ver_aluno sem 2.º fator é recusado",
-    String(await como(U.instr, "select ver_aluno($1)", [U.aluno], "aal1")).includes("sem acesso"), true]);
+  res.push(["ficha do aluno sem 2.º fator é recusada",
+    String(await como(U.instr, "select ficha_aluno($1)", [U.aluno], "aal1")).includes("sem acesso"), true]);
   res.push(["aluno vê a sua atividade sem 2.º fator",
     (await como(U.aluno, "select count(*)::int n from lesson_sessions", [], "aal1"))[0].n, 1]);
   await db.query("update profiles set papel_plataforma = 'admin' where id = $1", [U.plat]);

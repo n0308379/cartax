@@ -10,6 +10,8 @@ async function criarBase() {
     create schema auth;
     create table auth.users (
       id uuid primary key,
+      email text,
+      email_confirmed_at timestamptz,
       raw_user_meta_data jsonb not null default '{}',
       raw_app_meta_data  jsonb not null default '{"provider": "email"}'
     );
@@ -42,10 +44,11 @@ async function criarBase() {
   }
 
   // Cria um utilizador como o signUp do Supabase (o perfil é criado pelo gatilho).
-  async function criarUtilizador(id, meta = {}, provider = "email") {
+  // email: por omissão <últimos 4 do id>@teste.pt, já confirmado.
+  async function criarUtilizador(id, meta = {}, provider = "email", email = null, confirmado = true) {
     const m = { alcunha: "u", declara_16_anos: true, aceitou_termos_em: new Date().toISOString(), versao_termos: "v0", ...meta };
-    await db.query("insert into auth.users (id, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3)",
-      [id, JSON.stringify(m), JSON.stringify({ provider })]);
+    await db.query("insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, $4, $5)",
+      [id, email || id.slice(-4) + "@teste.pt", confirmado ? new Date().toISOString() : null, JSON.stringify(m), JSON.stringify({ provider })]);
   }
 
   return { db, como, criarUtilizador };

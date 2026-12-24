@@ -204,6 +204,74 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   t("base sem a 0004: pede para correr o script", (await sem0004.percurso()).erro, "A base de dados ainda não tem o percurso. Corre o script 0004 no SQL Editor do Supabase.");
   t("sessão Supabase sem língua no perfil fica em português", (await S.sessao()).perfil.lingua, "pt");
 
+  // Escolas no modo local (as mesmas regras da 0005): criar, convidar, códigos, painel
+  let agora3 = 1_800_000_000;
+  const E = Local.criar({ conteudo: C, relogio: () => agora3 });
+  const conta = async (email, alcunha) => { await E.sair(); await E.registar({ email, password: "abcdef12", alcunha, declara16: true, aceitaTermos: true }); };
+  const voltar = async (email) => { await E.sair(); await E.entrar({ email, password: "abcdef12" }); };
+  await conta("eunice@skyxlee.pt", "Eunice"); E.demo.tornarAdminPlataforma();
+  t("sem o 2.º fator, a CartaX não cria escolas", (await E.criarEscola({ nome: "HP", nipc: "999999990", emailAdmin: "dir@hp.pt" })).erro, "Não tens acesso a isto.");
+  { const f = await E.mfaInscrever("t"); await E.mfaVerificar(f.id, await T.codigo(f.segredo, agora3)); }
+  t("NIPC inválido", (await E.criarEscola({ nome: "HP", nipc: "500000001", emailAdmin: "dir@hp.pt" })).erro, "NIPC inválido.");
+  const ne = await E.criarEscola({ nome: "HP", nipc: "999999990", emailAdmin: "dir@hp.pt" });
+  t("escola criada com o token do administrador", [!!ne.ok, typeof ne.token], [true, "string"]);
+  t("a CartaX vê a escola com 1 convite pendente", (await E.escolasDaPlataforma()).escolas.map((x) => [x.nome, x.convites_pendentes]), [["HP", 1]]);
+  await conta("outro@x.pt", "Outro");
+  t("outro email não aceita", (await E.aceitarConvite(ne.token)).erro, "Este convite é para outro email. Entra com a conta de d•••@hp.pt.");
+  await conta("dir@hp.pt", "Diretor");
+  t("o link mostra a escola e o papel", (await E.verConvite(ne.token)).convite, { escola: "HP", perfil: "admin", email: "d•••@hp.pt", meu: true, estado: "valido" });
+  t("o diretor aceita e passa a ser equipa (pede o 2.º fator)", [(await E.aceitarConvite(ne.token)).perfil, D.segundoFator(await E.sessao())], ["admin", "inscrever"]);
+  { const f = await E.mfaInscrever("t"); await E.mfaVerificar(f.id, await T.codigo(f.segredo, agora3)); }
+  const esc = ne.escola;
+  const ti = await E.convidarEquipa(esc, "ana@hp.pt", "instrutor");
+  t("o diretor convida a instrutora e vê o convite", [!!ti.token, (await E.convitesDaEscola(esc)).convites.length], [true, 1]);
+  const cod = (await E.criarCodigoAlunos(esc, 30)).codigo;
+  t("o diretor cria um código para alunos", /^[A-HJKMNP-Z2-9]{8}$/.test(cod), true);
+  await conta("ana@hp.pt", "Ana");
+  await E.aceitarConvite(ti.token);
+  { const f = await E.mfaInscrever("t"); await E.mfaVerificar(f.id, await T.codigo(f.segredo, agora3)); }
+  await E.alterarPerfil({ licenca_instrutor: "L-123" });
+  await conta("rita@x.pt", "Rita");
+  t("o aluno vê a escola do código", [(await E.verCodigo(cod.toLowerCase().slice(0, 4) + "-" + cod.slice(4))).escola], ["HP"]);
+  t("o aluno entra na escola: versão para escolas", [(await E.entrarNaEscola(cod, false)).nome, D.versao(await E.sessao()), (await E.sessao()).escolaAluno.partilha_historico], ["HP", "escola", false]);
+  E.demo.publicarTodas();
+  const nv = (await E.percurso()).temas[0].nivel;
+  const ss = (await E.iniciarSessao(nv)).sessao;
+  await E.responder(ss, "1.1", "1.1#1"); await E.responder(ss, "1.2", "1.2#2"); await E.terminarSessao(ss);
+  await voltar("dir@hp.pt");
+  { const s = await E.sessao(); const f = s.fatores[0]; await E.mfaVerificar(f.id, await E.demo.codigoAtual(f.id)); }
+  const al = (await E.alunosDaEscola(esc)).alunos;
+  t("o diretor vê a Rita com 2 respondidas e 1 dominada", al.map((a) => [a.alcunha, a.pode_ver, a.respondidas, a.dominadas, a.disponiveis]), [["Rita", true, 2, 1, 200]]);
+  const eqp = (await E.equipaDaEscola(esc)).equipa;
+  t("a equipa: diretor e instrutora", eqp.map((m) => [m.alcunha, m.perfil]), [["Diretor", "admin"], ["Ana", "instrutor"]]);
+  t("confirmar a licença da instrutora", (await E.confirmarLicenca(eqp[1].utilizador)).ok, true);
+  t("atribuir a instrutora à Rita", (await E.atribuirInstrutor(al[0].aluno, eqp[1].utilizador)).ok, true);
+  const fa = (await E.fichaAluno(al[0].aluno)).ficha;
+  t("ficha: tema 1 com 2 respondidas, a 1.2 para rever, 1 sessão a 50 %", [fa.temas[0].respondidas, fa.a_rever.map((x) => x.codigo), fa.sessoes.length, fa.sessoes[0].pct, fa.instrutor], [2, ["1.2"], 1, 50, "Ana"]);
+  t("a escola não fica sem administrador", (await E.desativarMembro(esc, eqp[0].utilizador)).erro, "A escola ficaria sem administrador. Convida outro administrador primeiro.");
+  await voltar("rita@x.pt");
+  t("a Rita vê quem consultou a sua ficha", (await E.consultasAoMeuProgresso()).consultas.map((c) => [c.quem, c.escola]), [["Diretor", "HP"]]);
+  t("a Rita não abre fichas", !!(await E.fichaAluno(al[0].aluno)).erro, true);
+  t("a Rita sai da escola", [(await E.sairDaEscola()).ok, D.versao(await E.sessao())], [true, "gratis"]);
+
+  // Escolas no modo Supabase (cliente simulado): chama as funções da 0005
+  const re = [];
+  const SE = Supa.criar({ cliente: { ...cliente, rpc: (nome, args) => { re.push([nome, args]);
+    if (nome === "criar_escola") return resposta({ escola: "e1", token: "tok" });
+    if (nome === "criar_codigo_alunos") return resposta("ABCD2345");
+    if (nome === "ver_codigo") return resposta(args.codigo === "X" ? null : { escola: "HP", estado: "valido" });
+    if (nome === "alunos_da_escola") return resposta([{ alcunha: "Rita" }]);
+    if (nome === "ficha_aluno") return resposta({ alcunha: "Rita" });
+    if (nome === "entrar_na_escola") return resposta(null, { message: "Já estás associado à escola B. Para mudar, sai primeiro dessa escola na tua conta." });
+    return resposta(null, { code: "PGRST202", message: "Could not find the function public." + nome }); } } });
+  t("criar escola envia email_admin", [(await SE.criarEscola({ nome: "HP", nipc: "999999990", emailAdmin: "d@hp.pt" })).token, re[0]], ["tok", ["criar_escola", { nome: "HP", nipc: "999999990", email_admin: "d@hp.pt" }]]);
+  t("criar código", [(await SE.criarCodigoAlunos("e1", 90)).codigo, re[1]], ["ABCD2345", ["criar_codigo_alunos", { escola: "e1", dias: 90 }]]);
+  t("código inexistente", (await SE.verCodigo("X")).erro, "Este código não existe. Confirma-o com a tua escola.");
+  t("lista de alunos e ficha", [(await SE.alunosDaEscola("e1")).alunos[0].alcunha, (await SE.fichaAluno("a1")).ficha.alcunha], ["Rita", "Rita"]);
+  t("erro da base passa tal como vem", (await SE.entrarNaEscola("ABCD2345")).erro, "Já estás associado à escola B. Para mudar, sai primeiro dessa escola na tua conta.");
+  t("base sem a 0005: pede para correr o script", (await SE.sairDaEscola()).erro, "A base de dados ainda não tem as escolas. Corre o script 0005 no SQL Editor do Supabase.");
+  t("atribuir sem instrutor envia null", [(await SE.atribuirInstrutor("a1", "")).erro !== undefined, re[re.length - 1]], [true, ["atribuir_instrutor", { aluno: "a1", instrutor: null }]]);
+
   let ok = 0;
   for (const [n, g, x] of res) { const p = JSON.stringify(g) === JSON.stringify(x); if (p) ok++; console.log((p ? "OK   " : "FALHA") + " " + n + (p ? "" : " (obtido " + JSON.stringify(g) + ", esperado " + JSON.stringify(x) + ")")); }
   console.log(ok + "/" + res.length + " testes passaram");

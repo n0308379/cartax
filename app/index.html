@@ -263,6 +263,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
       </div>
       <div class="card" id="in-versao"></div>
       <div class="card" id="in-equipa" hidden></div>
+      <div class="card" id="in-plataforma" hidden></div>
       <div class="card" id="in-percurso">
         <h2>O teu percurso</h2>
         <p class="muted" id="in-percurso-resumo">A carregar…</p>
@@ -381,6 +382,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
           <button class="bt sec" type="submit">Guardar</button>
         </form>
       </div>
+      <div class="card" id="ct-escola" hidden></div>
       <div class="card">
         <h2>Verificação em dois passos</h2>
         <p class="muted small" id="ct-mfa-texto"></p>
@@ -393,6 +395,8 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
         <p class="label">Modo local · para testar</p>
         <p class="muted small">Simula os tipos de conta sem servidor. No Supabase, isto acontece pelos convites da escola.</p>
         <button class="bt sec" data-demo="tornarInstrutor">Tornar-me instrutor da escola de demonstração</button>
+        <button class="bt sec" data-demo="tornarAdminEscola">Tornar-me administrador da escola de demonstração</button>
+        <button class="bt sec" data-demo="tornarAdminPlataforma">Tornar-me administradora da plataforma CartaX</button>
         <button class="bt sec" data-demo="confirmarLicenca">Simular a confirmação da minha licença pela escola</button>
         <button class="bt sec" data-demo="associarEscola">Associar-me como aluno à escola de demonstração</button>
         <button class="bt sec" data-demo="voltarAluno">Voltar a aluno sem escola</button>
@@ -418,8 +422,16 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
   let dados = null, sessao = null, inscricao = null, mfaOpcional = false;
 
   const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "revisao-lista", "revisao-ficha", "percurso", "pratica", "fim", "conta"];
+  // Ganchos para os módulos (escola.js): ecrãs novos, o que fazer ao mostrar, no início e na conta.
+  const app = window.CartaXApp = {
+    $, D, ECRAS, abrir: {}, aoMostrar: [], noInicio: [], naConta: [], antesDoInicio: [],
+    dados: () => dados, sessao: () => sessao,
+    mostrar: (n) => mostrar(n), atualizar: () => atualizar(), aEnviar: (f, fn) => aEnviar(f, fn),
+  };
+
   function mostrar(nome) {
     for (const e of ECRAS) $("ecra-" + e).hidden = e !== nome;
+    for (const f of app.aoMostrar) f(nome);
     $("ir-conta").hidden = !(sessao && (nome === "inicio"));
     const primeiro = $("ecra-" + nome).querySelector("input, h1");
     if (primeiro && primeiro.tagName === "INPUT") setTimeout(() => primeiro.focus(), 0);
@@ -442,6 +454,8 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     const sf = D.segundoFator(sessao);
     if (sf === "confirmar") { $("mc-codigo").value = ""; $("mc-erro").textContent = ""; return mostrar("mfa-confirmar"); }
     if (sf === "inscrever") return iniciarInscricao(false);
+    // Um link de convite ou de código à espera da sessão abre o seu ecrã antes do início.
+    for (const f of app.antesDoInicio) if (await f(sessao)) return;
     pintarInicio();
     mostrar("inicio");
   }
@@ -452,7 +466,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     const v = D.versao(sessao);
     $("in-versao").innerHTML = v === "escola"
       ? '<p><span class="selo escola">Versão para escolas</span></p><p>Estás associado à <b></b>. Tens acesso a tudo, sem limites e sem publicidade.</p>'
-      : '<p><span class="selo gratis">Versão grátis</span></p><p>Tens acesso às lições e ao exame. O simulador e as missões de perigo têm um limite por dia. Se te associares a uma escola parceira, os limites desaparecem.</p><p class="muted small">Associar-te a uma escola com o código de convite: em breve.</p>';
+      : '<p><span class="selo gratis">Versão grátis</span></p><p>Tens acesso às lições e ao exame. O simulador e as missões de perigo têm um limite por dia. Se te associares a uma escola parceira, os limites desaparecem.</p>';
     if (v === "escola") $("in-versao").querySelector("b").textContent = sessao.escolaAluno.nome;
     const eq = $("in-equipa");
     eq.hidden = !D.eEquipa(sessao);
@@ -473,6 +487,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
         eq.querySelector("ul").appendChild(li);
       }
     }
+    for (const f of app.noInicio) f(sessao);
   }
 
   // ---------- Entrar, registar, recuperar ----------
@@ -979,6 +994,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     }
     $("ct-mfa-adicionar").textContent = n ? "Adicionar outro dispositivo" : "Ativar a verificação em dois passos";
     $("ct-dev").hidden = !dados.demo;
+    for (const f of app.naConta) f(sessao);
     mostrar("conta");
   }
 
@@ -1002,6 +1018,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     if (ir) {
       if (ir.dataset.ir === "inicio") return atualizar();
       if (ir.dataset.ir === "percurso") return abrirPercurso();
+      if (app.abrir[ir.dataset.ir]) return app.abrir[ir.dataset.ir]();
       return mostrar(ir.dataset.ir);
     }
     const acao = ev.target.closest("[data-acao=sair], #mi-sair");
@@ -1051,5 +1068,6 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
   }
 })();
 </script>
+<script src="escola.js"></script>
 </body>
 </html>

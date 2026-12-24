@@ -41,7 +41,7 @@
 
     const atual = (d) => (d.sessao && d.utilizadores[d.sessao.id]) || null;
     // Como pode_rever() na base: equipa de uma escola (instrutor, revisor ou admin), com o segundo fator.
-    const podeRever = (d, u) => !!u && d.sessao.aal === "aal2" && u.papeis.some((p) => ["instrutor", "revisor", "admin"].includes(p.perfil));
+    const podeRever = (d, u) => !!u && d.sessao.aal === "aal2" && papeisDe(d, u).some((p) => ["instrutor", "revisor", "admin"].includes(p.perfil));
     const estadoDe = (d, codigo) => (d.estados || {})[codigo] || "em_revisao";
     // Progresso de cada conta deste browser: sessões e respostas.
     const progressoDe = (d, u) => {
@@ -54,6 +54,54 @@
       for (const x of ((d.progresso || {})[u.id] || { respostas: [] }).respostas) r[x.codigo] = x.certa;
       return r;
     };
+
+    // ---------- Escolas (as mesmas regras da migração 0005) ----------
+    const agora = () => new Date().toISOString();
+    const NOMES_PERFIL = ["admin", "secretaria", "instrutor", "revisor"];
+    const listas = (d) => {
+      d.escolas = d.escolas || {}; d.membros = d.membros || []; d.convites = d.convites || [];
+      d.codigos = d.codigos || {}; d.inscricoes = d.inscricoes || []; d.atribuicoes = d.atribuicoes || []; d.auditoria = d.auditoria || [];
+      return d;
+    };
+    const aal2 = (d) => !!d.sessao && d.sessao.aal === "aal2";
+    const papeisDe = (d, u) => listas(d).membros.filter((m) => m.utilizador === u.id && m.ativo)
+      .map((m) => ({ escola: m.escola, nomeEscola: (d.escolas[m.escola] || {}).nome, perfil: m.perfil }));
+    const membro = (d, u, escola, perfis) => aal2(d) && papeisDe(d, u).some((p) => p.escola === escola && perfis.includes(p.perfil));
+    const adminPlataforma = (d, u) => aal2(d) && !!u && u.perfil.papel_plataforma === "admin";
+    const inscricaoAtiva = (d, aluno) => listas(d).inscricoes.find((i) => i.aluno === aluno && i.estado === "ativa") || null;
+    const registar = (d, u, acao, escola, extra = {}) => listas(d).auditoria.push({ actor: u && u.id, acao, escola, em: agora(), ...extra });
+    const nipcValido = (n) => {
+      if (!/^\d{9}$/.test(n)) return false;
+      let soma = 0; for (let i = 0; i < 8; i++) soma += Number(n[i]) * (9 - i);
+      const r = soma % 11; return Number(n[8]) === (r < 2 ? 0 : 11 - r);
+    };
+    const mascarar = (e) => e[0] + "•••@" + e.split("@")[1];
+    const ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const novoCodigo = () => { const b = new Uint8Array(8); cripto.getRandomValues(b); return [...b].map((x) => ALFABETO[x % ALFABETO.length]).join(""); };
+    const limparCodigo = (c) => String(c || "").replace(/[\s-]/g, "").toUpperCase();
+    // Como pode_ver_atividade(): o próprio, ou a equipa com acesso, dentro da partilha do histórico.
+    function podeVerAtividade(d, u, aluno, quando) {
+      if (!u) return false;
+      if (u.id === aluno) return true;
+      const i = inscricaoAtiva(d, aluno);
+      if (!i || !(i.partilha || quando >= i.aceite)) return false;
+      const e = d.escolas[i.escola] || {};
+      return membro(d, u, i.escola, ["admin"])
+        || (membro(d, u, i.escola, ["instrutor", "revisor"]) && d.atribuicoes.some((a) => a.escola === i.escola && a.instrutor === u.id && a.aluno === aluno))
+        || (!!e.opcao_secretaria_detalhe && membro(d, u, i.escola, ["secretaria"]));
+    }
+    function criarConvite(d, u, escola, email, perfil) {
+      const e = String(email || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return { erro: "Email inválido." };
+      if (!NOMES_PERFIL.includes(perfil)) return { erro: "Papel inválido." };
+      if (d.membros.some((m) => m.escola === escola && m.ativo && (d.utilizadores[m.utilizador] || {}).email === e)) return { erro: "Esta pessoa já faz parte da equipa." };
+      d.convites = d.convites.filter((c) => !(c.escola === escola && c.email === e && !c.aceite));
+      const token = id() + id();
+      const expira = new Date(Date.now() + 7 * 864e5).toISOString();
+      d.convites.push({ id: id(), escola, email: e, perfil, token, criado: agora(), expira, aceite: null });
+      registar(d, u, "convidar_equipa", escola);
+      return { ok: true, token };
+    }
 
     return {
       modo: "local",
@@ -68,7 +116,7 @@
           id: id(), email: em, sal: id(), criado_em: new Date().toISOString(),
           perfil: { alcunha: alcunha.trim(), declara_16_anos: !!declara16, aceitou_termos_em: aceitaTermos ? new Date().toISOString() : null,
                     versao_termos: versaoTermos, licenca_instrutor: null, revisor_certificado: false, papel_plataforma: null, lingua: "pt" },
-          fatores: [], papeis: [], escolaAluno: null,
+          fatores: [],
         };
         u.hash = await hash(password, u.sal);
         d.utilizadores[u.id] = u;
@@ -94,8 +142,8 @@
         if (!u) return null;
         return {
           id: u.id, email: u.email, perfil: { lingua: "pt", ...u.perfil },
-          papeis: u.papeis.map((p) => ({ ...p })),
-          escolaAluno: u.escolaAluno ? { ...u.escolaAluno } : null,
+          papeis: papeisDe(d, u),
+          escolaAluno: (() => { const i = inscricaoAtiva(d, u.id); return i ? { id: i.escola, nome: (d.escolas[i.escola] || {}).nome, desde: i.aceite, partilha_historico: i.partilha } : null; })(),
           aal: d.sessao.aal,
           fatores: u.fatores.filter((f) => f.estado === "verified").map((f) => ({ id: f.id, nome: f.nome, criado_em: f.criado_em })),
         };
@@ -285,14 +333,282 @@
         return { ok: true, pct };
       },
 
+      // ---------- Escolas, convites e painel ----------
+      async escolasDaPlataforma() {
+        const d = listas(ler()); const u = atual(d);
+        if (!adminPlataforma(d, u)) return { ok: true, escolas: [] };
+        return { ok: true, escolas: Object.values(d.escolas).map((e) => ({
+          escola: e.id, nome: e.nome, nipc: e.nipc, estado: e.estado, criado_em: e.criado,
+          alunos: d.inscricoes.filter((i) => i.escola === e.id && i.estado === "ativa").length,
+          equipa: d.membros.filter((m) => m.escola === e.id && m.ativo).length,
+          convites_pendentes: d.convites.filter((c) => c.escola === e.id && !c.aceite && c.expira > agora()).length,
+        })).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)) };
+      },
+
+      async criarEscola({ nome, nipc, emailAdmin }) {
+        const d = listas(ler()); const u = atual(d);
+        if (!adminPlataforma(d, u)) return { erro: "Não tens acesso a isto." };
+        if (!String(nome || "").trim()) return { erro: "Falta o nome da escola." };
+        const n = String(nipc || "").trim();
+        if (!nipcValido(n)) return { erro: "NIPC inválido." };
+        if (Object.values(d.escolas).some((e) => e.nipc === n)) return { erro: "Já existe uma escola com este NIPC." };
+        const e = { id: id(), nome: String(nome).trim(), nipc: n, estado: "ativa", criado: agora(), opcao_secretaria_detalhe: false };
+        d.escolas[e.id] = e;
+        registar(d, u, "criar_escola", e.id);
+        const c = criarConvite(d, u, e.id, emailAdmin, "admin");
+        if (c.erro) { delete d.escolas[e.id]; return c; }
+        gravar(d);
+        return { ok: true, escola: e.id, token: c.token };
+      },
+
+      async convidarEquipa(escola, email, perfil) {
+        const d = listas(ler()); const u = atual(d);
+        if (!(membro(d, u, escola, ["admin"]) || adminPlataforma(d, u))) return { erro: "Não tens acesso a isto." };
+        const r = criarConvite(d, u, escola, email, perfil);
+        if (r.ok) gravar(d);
+        return r;
+      },
+
+      async convitesDaEscola(escola) {
+        const d = listas(ler()); const u = atual(d);
+        if (!(membro(d, u, escola, ["admin"]) || adminPlataforma(d, u))) return { ok: true, convites: [] };
+        return { ok: true, convites: d.convites.filter((c) => c.escola === escola && !c.aceite && c.expira > agora())
+          .map((c) => ({ convite: c.id, email: c.email, perfil: c.perfil, criado_em: c.criado, expira_em: c.expira })).reverse() };
+      },
+
+      async anularConvite(convite) {
+        const d = listas(ler()); const u = atual(d);
+        const c = d.convites.find((x) => x.id === convite && !x.aceite);
+        if (!c || !(membro(d, u, c.escola, ["admin"]) || adminPlataforma(d, u))) return { erro: "Não tens acesso a isto." };
+        d.convites = d.convites.filter((x) => x !== c);
+        registar(d, u, "anular_convite", c.escola); gravar(d);
+        return { ok: true };
+      },
+
+      async verConvite(token) {
+        const d = listas(ler()); const u = atual(d);
+        const c = d.convites.find((x) => x.token === token);
+        if (!c) return { erro: "Este convite não existe ou foi substituído por outro." };
+        const e = d.escolas[c.escola] || {};
+        return { ok: true, convite: { escola: e.nome, perfil: c.perfil, email: mascarar(c.email), meu: !!u && u.email === c.email,
+          estado: c.aceite ? "aceite" : c.expira <= agora() ? "expirado" : e.estado !== "ativa" ? "escola_inativa" : "valido" } };
+      },
+
+      async aceitarConvite(token) {
+        const d = listas(ler()); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const c = d.convites.find((x) => x.token === token);
+        if (!c) return { erro: "Este convite não existe ou foi substituído por outro." };
+        if (c.aceite) return { erro: "Este convite já foi usado." };
+        if (c.expira <= agora()) return { erro: "Este convite expirou. Pede um novo à escola." };
+        if (u.email !== c.email) return { erro: "Este convite é para outro email. Entra com a conta de " + mascarar(c.email) + "." };
+        const e = d.escolas[c.escola];
+        if (!e || e.estado !== "ativa") return { erro: "A escola não está ativa." };
+        const m = d.membros.find((x) => x.escola === c.escola && x.utilizador === u.id);
+        if (m) Object.assign(m, { perfil: c.perfil, ativo: true }); else d.membros.push({ escola: c.escola, utilizador: u.id, perfil: c.perfil, ativo: true });
+        c.aceite = agora();
+        registar(d, u, "aceitar_convite", c.escola); gravar(d); avisar("USER_UPDATED");
+        return { ok: true, escola: c.escola, nome: e.nome, perfil: c.perfil };
+      },
+
+      async equipaDaEscola(escola) {
+        const d = listas(ler()); const u = atual(d);
+        if (!(membro(d, u, escola, ["admin"]) || adminPlataforma(d, u))) return { ok: true, equipa: [] };
+        const ordem = (m) => (m.ativo ? 0 : 1) * 10 + NOMES_PERFIL.indexOf(m.perfil);
+        return { ok: true, equipa: d.membros.filter((m) => m.escola === escola).sort((a, b) => ordem(a) - ordem(b)).map((m) => {
+          const x = d.utilizadores[m.utilizador] || { perfil: {} };
+          return { utilizador: m.utilizador, alcunha: x.perfil.alcunha, email: x.email, perfil: m.perfil, ativo: m.ativo,
+                   licenca_instrutor: x.perfil.licenca_instrutor || null, licenca_confirmada_em: x.perfil.revisor_certificado ? (x.perfil.licenca_confirmada_em || agora()) : null };
+        }) };
+      },
+
+      async desativarMembro(escola, utilizador) {
+        const d = listas(ler()); const u = atual(d);
+        if (!(membro(d, u, escola, ["admin"]) || adminPlataforma(d, u))) return { erro: "Não tens acesso a isto." };
+        const m = d.membros.find((x) => x.escola === escola && x.utilizador === utilizador);
+        if (!m) return { erro: "Esta pessoa não faz parte da equipa." };
+        if (m.perfil === "admin" && m.ativo && d.membros.filter((x) => x.escola === escola && x.perfil === "admin" && x.ativo).length === 1)
+          return { erro: "A escola ficaria sem administrador. Convida outro administrador primeiro." };
+        m.ativo = false;
+        d.atribuicoes = d.atribuicoes.filter((a) => !(a.escola === escola && a.instrutor === utilizador));
+        registar(d, u, "desativar_membro", escola); gravar(d);
+        return { ok: true };
+      },
+
+      async confirmarLicenca(instrutor) {
+        const d = listas(ler()); const u = atual(d);
+        if (!u || instrutor === u.id) return { erro: "Ninguém confirma a própria licença." };
+        const m = d.membros.find((x) => x.utilizador === instrutor && x.ativo && ["instrutor", "revisor"].includes(x.perfil) && membro(d, u, x.escola, ["admin"]));
+        if (!m) return { erro: "Não tens acesso a isto." };
+        const x = d.utilizadores[instrutor];
+        if (!String(x.perfil.licenca_instrutor || "").trim()) return { erro: "O instrutor ainda não indicou o número da licença." };
+        Object.assign(x.perfil, { revisor_certificado: true, licenca_confirmada_em: agora() });
+        registar(d, u, "confirmar_licenca", m.escola); gravar(d);
+        return { ok: true };
+      },
+
+      async criarCodigoAlunos(escola, dias = 30) {
+        const d = listas(ler()); const u = atual(d);
+        if (!membro(d, u, escola, ["admin", "secretaria", "instrutor"])) return { erro: "Não tens acesso a isto." };
+        if (!(dias >= 1 && dias <= 180)) return { erro: "O código vale entre 1 e 180 dias." };
+        let c; do { c = novoCodigo(); } while (d.codigos[c]);
+        d.codigos[c] = { codigo: c, escola, criado: agora(), expira: new Date(Date.now() + dias * 864e5).toISOString(), usos: 0, criadoPor: u.id, anulado: null };
+        registar(d, u, "criar_codigo", escola); gravar(d);
+        return { ok: true, codigo: c };
+      },
+
+      async codigosDaEscola(escola) {
+        const d = listas(ler()); const u = atual(d);
+        if (!membro(d, u, escola, ["admin", "secretaria", "instrutor"])) return { ok: true, codigos: [] };
+        return { ok: true, codigos: Object.values(d.codigos).filter((k) => k.escola === escola && !k.anulado && k.expira > agora())
+          .sort((a, b) => (a.criado < b.criado ? 1 : -1))
+          .map((k) => ({ codigo: k.codigo, criado_em: k.criado, expira_em: k.expira, usos: k.usos, criado_por: ((d.utilizadores[k.criadoPor] || {}).perfil || {}).alcunha })) };
+      },
+
+      async anularCodigo(codigo) {
+        const d = listas(ler()); const u = atual(d);
+        const k = d.codigos[limparCodigo(codigo)];
+        if (!k || k.anulado || !membro(d, u, k.escola, ["admin", "secretaria", "instrutor"])) return { erro: "Não tens acesso a isto." };
+        k.anulado = agora(); registar(d, u, "anular_codigo", k.escola); gravar(d);
+        return { ok: true };
+      },
+
+      async verCodigo(codigo) {
+        const d = listas(ler());
+        const k = d.codigos[limparCodigo(codigo)];
+        if (!k) return { erro: "Este código não existe. Confirma-o com a tua escola." };
+        const e = d.escolas[k.escola] || {};
+        return { ok: true, escola: e.nome, estado: k.anulado || k.expira <= agora() ? "expirado" : e.estado !== "ativa" ? "escola_inativa" : "valido" };
+      },
+
+      async entrarNaEscola(codigo, partilhar = false) {
+        const d = listas(ler()); const u = atual(d);
+        if (!u) return { erro: "Sessão terminada." };
+        const k = d.codigos[limparCodigo(codigo)];
+        if (!k) return { erro: "Este código não existe. Confirma-o com a tua escola." };
+        if (k.anulado || k.expira <= agora()) return { erro: "Este código já não é válido. Pede um novo à tua escola." };
+        const e = d.escolas[k.escola];
+        if (!e || e.estado !== "ativa") return { erro: "A escola não está ativa." };
+        if (d.membros.some((m) => m.escola === k.escola && m.utilizador === u.id && m.ativo)) return { erro: "Já fazes parte da equipa desta escola." };
+        const atual2 = inscricaoAtiva(d, u.id);
+        if (atual2 && atual2.escola !== k.escola) return { erro: "Já estás associado à escola " + (d.escolas[atual2.escola] || {}).nome + ". Para mudar, sai primeiro dessa escola na tua conta." };
+        if (!atual2) {
+          d.inscricoes.push({ aluno: u.id, escola: k.escola, estado: "ativa", partilha: !!partilhar, aceite: agora(), terminada: null });
+          k.usos++; registar(d, u, "entrar_na_escola", k.escola); gravar(d); avisar("USER_UPDATED");
+        }
+        return { ok: true, escola: k.escola, nome: e.nome };
+      },
+
+      async partilharHistorico(partilhar) {
+        const d = listas(ler()); const u = atual(d);
+        const i = u && inscricaoAtiva(d, u.id);
+        if (!i) return { erro: "Não estás associado a nenhuma escola." };
+        i.partilha = !!partilhar; registar(d, u, "partilhar_historico", i.escola); gravar(d);
+        return { ok: true };
+      },
+
+      async sairDaEscola() {
+        const d = listas(ler()); const u = atual(d);
+        const i = u && inscricaoAtiva(d, u.id);
+        if (!i) return { erro: "Não estás associado a nenhuma escola." };
+        Object.assign(i, { estado: "terminada", terminada: agora() });
+        d.atribuicoes = d.atribuicoes.filter((a) => !(a.escola === i.escola && a.aluno === u.id));
+        registar(d, u, "sair_da_escola", i.escola); gravar(d); avisar("USER_UPDATED");
+        return { ok: true };
+      },
+
+      async alunosDaEscola(escola) {
+        const d = listas(ler()); const u = atual(d);
+        if (!membro(d, u, escola, ["admin", "secretaria", "instrutor", "revisor"])) return { ok: true, alunos: [] };
+        const c = opcoes.conteudo || conteudoDoSite();
+        const disponiveis = c ? todasAsPerguntas(c).filter((q) => estadoDe(d, q.id) === "publicada").length : 0;
+        const limite = new Date(Date.now() - 30 * 864e5).toISOString();
+        return { ok: true, alunos: d.inscricoes.filter((i) => i.escola === escola && i.estado === "ativa").map((i) => {
+          const x = d.utilizadores[i.aluno] || { perfil: {} };
+          const a = d.atribuicoes.find((t) => t.escola === escola && t.aluno === i.aluno);
+          const pode = podeVerAtividade(d, u, i.aluno, agora());
+          const resp = pode ? (((d.progresso || {})[i.aluno] || { respostas: [] }).respostas).filter((r) => podeVerAtividade(d, u, i.aluno, r.em)) : [];
+          const ultima = {}; for (const r of resp) ultima[r.codigo] = r.certa;
+          const primeiras = resp.filter((r) => r.tentativa === 1 && r.em > limite);
+          return { aluno: i.aluno, alcunha: x.perfil.alcunha, desde: i.aceite, partilha_historico: i.partilha,
+                   instrutor: a ? a.instrutor : null, instrutor_alcunha: a ? ((d.utilizadores[a.instrutor] || {}).perfil || {}).alcunha : null,
+                   pode_ver: pode, disponiveis,
+                   ultima_atividade: pode ? (resp.length ? resp[resp.length - 1].em : null) : null,
+                   respondidas: pode ? Object.keys(ultima).length : null,
+                   dominadas: pode ? Object.values(ultima).filter(Boolean).length : null,
+                   pct_30_dias: pode && primeiras.length ? Math.round((100 * primeiras.filter((r) => r.certa).length) / primeiras.length) : null };
+        }).sort((a, b) => String(a.alcunha).localeCompare(String(b.alcunha))) };
+      },
+
+      async fichaAluno(aluno) {
+        const d = listas(ler()); const u = atual(d);
+        if (!u || aluno === u.id || !podeVerAtividade(d, u, aluno, agora())) return { erro: "Não tens acesso a isto." };
+        const i = inscricaoAtiva(d, aluno);
+        registar(d, u, "ver_aluno", i.escola, { aluno }); gravar(d);
+        const c = opcoes.conteudo || conteudoDoSite() || { banco: [], semCena: [] };
+        const qs = todasAsPerguntas(c);
+        const p = (d.progresso || {})[aluno] || { sessoes: {}, respostas: [] };
+        const resp = p.respostas.filter((r) => podeVerAtividade(d, u, aluno, r.em));
+        const ultima = {}; for (const r of resp) ultima[r.codigo] = r;
+        const temas = new Map();
+        for (const q of qs) {
+          const n = numeros(q.id)[0];
+          if (!temas.has(n)) temas.set(n, { tema_n: n, nome: q.tema, disponiveis: 0, respondidas: 0, dominadas: 0 });
+          const t = temas.get(n);
+          if (estadoDe(d, q.id) === "publicada") t.disponiveis++;
+          if (ultima[q.id]) { t.respondidas++; if (ultima[q.id].certa) t.dominadas++; }
+        }
+        const a = d.atribuicoes.find((t) => t.escola === i.escola && t.aluno === aluno);
+        const x = d.utilizadores[aluno];
+        return { ok: true, ficha: {
+          aluno, alcunha: x.perfil.alcunha, desde: i.aceite, partilha_historico: i.partilha,
+          instrutor: a ? ((d.utilizadores[a.instrutor] || {}).perfil || {}).alcunha : null,
+          temas: [...temas.values()],
+          a_rever: Object.values(ultima).filter((r) => !r.certa).sort((m, n) => (m.em < n.em ? 1 : -1))
+            .map((r) => ({ codigo: r.codigo, enunciado: (qs.find((q) => q.id === r.codigo) || {}).enunciado, quando: r.em })),
+          sessoes: Object.entries(p.sessoes).filter(([sid, s]) => podeVerAtividade(d, u, aluno, s.inicio) && resp.some((r) => r.sessao === sid))
+            .sort((m, n) => (m[1].inicio < n[1].inicio ? 1 : -1)).slice(0, 20)
+            .map(([sid, s]) => ({ inicio: s.inicio, tema: (temas.get(Number(String(s.nivel).replace("tema-", ""))) || {}).nome || null,
+                                  respostas: resp.filter((r) => r.sessao === sid).length, pct: s.pct })),
+        } };
+      },
+
+      async atribuirInstrutor(aluno, instrutor) {
+        const d = listas(ler()); const u = atual(d);
+        const i = inscricaoAtiva(d, aluno);
+        if (!i || !membro(d, u, i.escola, ["admin"])) return { erro: "Não tens acesso a isto." };
+        if (instrutor && !d.membros.some((m) => m.escola === i.escola && m.utilizador === instrutor && m.ativo && ["instrutor", "revisor"].includes(m.perfil)))
+          return { erro: "Escolhe um instrutor da equipa." };
+        d.atribuicoes = d.atribuicoes.filter((a) => !(a.escola === i.escola && a.aluno === aluno));
+        if (instrutor) d.atribuicoes.push({ escola: i.escola, instrutor, aluno });
+        registar(d, u, "atribuir_instrutor", i.escola); gravar(d);
+        return { ok: true };
+      },
+
+      async consultasAoMeuProgresso() {
+        const d = listas(ler()); const u = atual(d);
+        if (!u) return { ok: true, consultas: [] };
+        return { ok: true, consultas: d.auditoria.filter((a) => a.acao === "ver_aluno" && a.aluno === u.id).reverse().slice(0, 100)
+          .map((a) => ({ quando: a.em, quem: ((d.utilizadores[a.actor] || {}).perfil || {}).alcunha, escola: (d.escolas[a.escola] || {}).nome })) };
+      },
+
       aoMudar(f) { ouvintes.add(f); return () => ouvintes.delete(f); },
 
       // Só no modo local: atalhos para experimentar os vários tipos de conta.
       demo: {
-        tornarInstrutor() {
-          const d = ler(); const u = atual(d); if (!u) return;
-          if (!u.papeis.length) u.papeis.push({ escola: ESCOLA_DEMO.id, nomeEscola: ESCOLA_DEMO.nome, perfil: "instrutor" });
+        // A escola de demonstração existe sempre que um atalho precisa dela.
+        tornarInstrutor() { this._papel("instrutor"); },
+        tornarAdminEscola() { this._papel("admin"); },
+        _papel(perfil) {
+          const d = listas(ler()); const u = atual(d); if (!u) return;
+          d.escolas[ESCOLA_DEMO.id] = d.escolas[ESCOLA_DEMO.id] || { ...ESCOLA_DEMO, nipc: "999999990", estado: "ativa", criado: agora(), opcao_secretaria_detalhe: false };
+          const m = d.membros.find((x) => x.escola === ESCOLA_DEMO.id && x.utilizador === u.id);
+          if (m) Object.assign(m, { perfil, ativo: true }); else d.membros.push({ escola: ESCOLA_DEMO.id, utilizador: u.id, perfil, ativo: true });
           gravar(d); avisar("USER_UPDATED");
+        },
+        tornarAdminPlataforma() {
+          const d = ler(); const u = atual(d); if (!u) return;
+          u.perfil.papel_plataforma = "admin"; gravar(d); avisar("USER_UPDATED");
         },
         confirmarLicenca() {   // no Supabase quem confirma é o administrador da escola
           const d = ler(); const u = atual(d); if (!u) return;
@@ -300,8 +616,9 @@
           u.perfil.revisor_certificado = true; gravar(d); avisar("USER_UPDATED");
         },
         associarEscola() {
-          const d = ler(); const u = atual(d); if (!u) return;
-          u.escolaAluno = { id: ESCOLA_DEMO.id, nome: ESCOLA_DEMO.nome };
+          const d = listas(ler()); const u = atual(d); if (!u) return;
+          d.escolas[ESCOLA_DEMO.id] = d.escolas[ESCOLA_DEMO.id] || { ...ESCOLA_DEMO, nipc: "999999990", estado: "ativa", criado: agora(), opcao_secretaria_detalhe: false };
+          if (!inscricaoAtiva(d, u.id)) d.inscricoes.push({ aluno: u.id, escola: ESCOLA_DEMO.id, estado: "ativa", partilha: false, aceite: agora(), terminada: null });
           gravar(d); avisar("USER_UPDATED");
         },
         publicarTodas() {   // simula a revisão feita: todas as perguntas ficam disponíveis no percurso
@@ -311,8 +628,11 @@
           gravar(d); avisar("USER_UPDATED");
         },
         voltarAluno() {
-          const d = ler(); const u = atual(d); if (!u) return;
-          u.papeis = []; u.escolaAluno = null; gravar(d); avisar("USER_UPDATED");
+          const d = listas(ler()); const u = atual(d); if (!u) return;
+          d.membros = d.membros.filter((m) => m.utilizador !== u.id);
+          for (const i of d.inscricoes) if (i.aluno === u.id && i.estado === "ativa") Object.assign(i, { estado: "terminada", terminada: agora() });
+          u.perfil.papel_plataforma = null;
+          gravar(d); avisar("USER_UPDATED");
         },
         async codigoAtual(fatorId) {   // para os testes automáticos
           const d = ler(); const u = atual(d); const f = u && u.fatores.find((x) => x.id === fatorId);

@@ -27,11 +27,11 @@ const { criarBase, relatorio } = require("./base");
   res.push(["associação terminada: instrutor deixa de ver", await conta(U.instr), 0]);
   await db.query("update enrollments set estado = 'ativa'");
   res.push(["aluno não pode criar sessão em nome de outro", (await como(U.aluno, "insert into lesson_sessions (student_id) values ($1)", [U.outro])).toString().startsWith("ERRO"), true]);
-  const v = await como(U.instr, "select ver_aluno($1) j", [U.aluno]);
-  res.push(["ver_aluno funciona para o instrutor", typeof v !== "string", true]);
+  const v = await como(U.instr, "select ficha_aluno($1) j", [U.aluno]);
+  res.push(["ficha_aluno funciona para o instrutor", typeof v !== "string", true]);
   const aud = (await db.query("select count(*)::int n from audit_log where acao = 'ver_aluno'")).rows[0].n;
-  res.push(["ver_aluno ficou no registo de auditoria", aud, 1]);
-  res.push(["outro aluno não consegue ver_aluno", (await como(U.outro, "select ver_aluno($1)", [U.aluno])).toString().includes("sem acesso"), true]);
+  res.push(["a consulta da ficha ficou no registo de auditoria", aud, 1]);
+  res.push(["outro aluno não consegue ver a ficha", (await como(U.outro, "select ficha_aluno($1)", [U.aluno])).toString().includes("sem acesso"), true]);
   res.push(["aluno não lê o registo de auditoria", (await como(U.aluno, "select count(*)::int n from audit_log"))[0].n, 0]);
   // conteúdo: quatro olhos e uma resposta correta
   const lv = (await db.query("insert into levels (nome, ordem) values ('Prioridades', 1) returning id")).rows[0].id;

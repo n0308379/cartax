@@ -21,9 +21,9 @@
     if (/sem acesso/i.test(m) && opcoes.sessaoDePratica) return "Esta sessão já terminou. Volta ao percurso e começa outra.";
     if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
     if (/could not find the function|PGRST202/i.test(m)) {
-      return /percurso|perguntas_do_tema|iniciar_sessao|responder|terminar_sessao/.test(m)
-        ? "A base de dados ainda não tem o percurso. Corre o script 0004 no SQL Editor do Supabase."
-        : "A base de dados ainda não tem a revisão. Corre o script 0003 no SQL Editor do Supabase.";
+      const script = /criar_escola|escolas_da_plataforma|convid|convite|equipa_da_escola|desativar_membro|codigo|entrar_na_escola|sair_da_escola|partilhar_historico|alunos_da_escola|ficha_aluno|atribuir_instrutor|consultas_ao_meu/.test(m) ? ["as escolas", "0005"]
+        : /percurso|perguntas_do_tema|iniciar_sessao|responder|terminar_sessao/.test(m) ? ["o percurso", "0004"] : ["a revisão", "0003"];
+      return "A base de dados ainda não tem " + script[0] + ". Corre o script " + script[1] + " no SQL Editor do Supabase.";
     }
     if (/já não está em revisão|corrigido|escreveu|Decisão inválida|não encontrada|não está disponível|Resposta inválida/i.test(m)) return m;
     return m || "Ocorreu um erro. Tenta de novo.";
@@ -33,6 +33,14 @@
     const sb = cliente || raiz.supabase.createClient(url, chave, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
+    // Chamadas às funções da base de dados: { erro } ou { data }.
+    async function chamar(nome, args) {
+      const { data, error } = await sb.rpc(nome, args);
+      return error ? { erro: traduzir(error) } : { data };
+    }
+    const lista = async (nome, args, campo) => { const r = await chamar(nome, args); return r.erro ? r : { ok: true, [campo]: r.data || [] }; };
+    const feito = async (nome, args) => { const r = await chamar(nome, args); return r.erro ? r : { ok: true }; };
+
     // O perfil, com a língua preferida (migração 0004). Sem a 0004, lê o resto e fica em português.
     const CAMPOS_PERFIL = "alcunha, declara_16_anos, aceitou_termos_em, versao_termos, licenca_instrutor, revisor_certificado, papel_plataforma";
     async function lerPerfil(id) {
@@ -85,7 +93,7 @@
         const [perfil, papeis, insc, nivel, fatores] = await Promise.all([
           lerPerfil(u.id),
           sb.from("school_members").select("perfil, school_id, schools(nome)").eq("user_id", u.id).eq("ativo", true),
-          sb.from("enrollments").select("school_id, schools(nome)").eq("student_id", u.id).eq("estado", "ativa").maybeSingle(),
+          sb.from("enrollments").select("school_id, aceite_em, partilha_historico, schools(nome)").eq("student_id", u.id).eq("estado", "ativa").maybeSingle(),
           sb.auth.mfa.getAuthenticatorAssuranceLevel(),
           sb.auth.mfa.listFactors(),
         ]);
@@ -93,7 +101,8 @@
           id: u.id, email: u.email,
           perfil: perfil.data ? { lingua: "pt", ...perfil.data } : { alcunha: "", declara_16_anos: false, lingua: "pt" },
           papeis: (papeis.data || []).map((p) => ({ escola: p.school_id, nomeEscola: p.schools && p.schools.nome, perfil: p.perfil })),
-          escolaAluno: insc.data ? { id: insc.data.school_id, nome: insc.data.schools && insc.data.schools.nome } : null,
+          escolaAluno: insc.data ? { id: insc.data.school_id, nome: insc.data.schools && insc.data.schools.nome,
+                                     desde: insc.data.aceite_em, partilha_historico: !!insc.data.partilha_historico } : null,
           aal: (nivel.data && nivel.data.currentLevel) || "aal1",
           fatores: ((fatores.data && fatores.data.totp) || []).map((f) => ({ id: f.id, nome: f.friendly_name, criado_em: f.created_at })),
         };
@@ -185,6 +194,53 @@
         const { data, error } = await sb.rpc("terminar_sessao", { sessao });
         return error ? { erro: traduzir(error, { sessaoDePratica: true }) } : { ok: true, pct: data == null ? null : Number(data) };
       },
+
+      // ---------- Escolas, convites e painel (funções da migração 0005) ----------
+      escolasDaPlataforma: () => lista("escolas_da_plataforma", {}, "escolas"),
+      async criarEscola({ nome, nipc, emailAdmin }) {
+        const r = await chamar("criar_escola", { nome, nipc, email_admin: emailAdmin });
+        return r.erro ? r : { ok: true, escola: r.data.escola, token: r.data.token };
+      },
+      async convidarEquipa(escola, email, perfil) {
+        const r = await chamar("convidar_equipa", { escola, email, perfil });
+        return r.erro ? r : { ok: true, token: r.data };
+      },
+      convitesDaEscola: (escola) => lista("convites_da_escola", { escola }, "convites"),
+      anularConvite: (convite) => feito("anular_convite", { convite }),
+      equipaDaEscola: (escola) => lista("equipa_da_escola", { escola }, "equipa"),
+      desativarMembro: (escola, utilizador) => feito("desativar_membro", { escola, utilizador }),
+      confirmarLicenca: (instrutor) => feito("confirmar_licenca", { instrutor }),
+      async verConvite(token) {
+        const r = await chamar("ver_convite", { token });
+        return r.erro ? r : r.data ? { ok: true, convite: r.data } : { erro: "Este convite não existe ou foi substituído por outro." };
+      },
+      async aceitarConvite(token) {
+        const r = await chamar("aceitar_convite", { token });
+        return r.erro ? r : { ok: true, ...r.data };
+      },
+      async criarCodigoAlunos(escola, dias = 30) {
+        const r = await chamar("criar_codigo_alunos", { escola, dias });
+        return r.erro ? r : { ok: true, codigo: r.data };
+      },
+      codigosDaEscola: (escola) => lista("codigos_da_escola", { escola }, "codigos"),
+      anularCodigo: (codigo) => feito("anular_codigo", { codigo }),
+      async verCodigo(codigo) {
+        const r = await chamar("ver_codigo", { codigo });
+        return r.erro ? r : r.data ? { ok: true, ...r.data } : { erro: "Este código não existe. Confirma-o com a tua escola." };
+      },
+      async entrarNaEscola(codigo, partilhar = false) {
+        const r = await chamar("entrar_na_escola", { codigo, partilhar });
+        return r.erro ? r : { ok: true, ...r.data };
+      },
+      partilharHistorico: (partilhar) => feito("partilhar_historico", { partilhar }),
+      sairDaEscola: () => feito("sair_da_escola", {}),
+      alunosDaEscola: (escola) => lista("alunos_da_escola", { escola }, "alunos"),
+      async fichaAluno(aluno) {
+        const r = await chamar("ficha_aluno", { aluno });
+        return r.erro ? r : { ok: true, ficha: r.data };
+      },
+      atribuirInstrutor: (aluno, instrutor) => feito("atribuir_instrutor", { aluno, instrutor: instrutor || null }),
+      consultasAoMeuProgresso: () => lista("consultas_ao_meu_progresso", {}, "consultas"),
 
       aoMudar(f) {
         const { data } = sb.auth.onAuthStateChange((evento) => f(evento));
