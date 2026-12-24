@@ -424,7 +424,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
   const ECRAS = ["carregar", "entrar", "registar", "confirmar-email", "recuperar", "nova-password", "completar", "mfa-inscrever", "mfa-confirmar", "inicio", "revisao-lista", "revisao-ficha", "percurso", "pratica", "fim", "conta"];
   // Ganchos para os módulos (escola.js): ecrãs novos, o que fazer ao mostrar, no início e na conta.
   const app = window.CartaXApp = {
-    $, D, ECRAS, abrir: {}, aoMostrar: [], noInicio: [], naConta: [], antesDoInicio: [],
+    $, D, ECRAS, abrir: {}, aoMostrar: [], noInicio: [], naConta: [], antesDoInicio: [], naFichaRevisao: [],
     dados: () => dados, sessao: () => sessao,
     mostrar: (n) => mostrar(n), atualizar: () => atualizar(), aEnviar: (f, fn) => aEnviar(f, fn),
   };
@@ -732,7 +732,9 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     $("rf-decidir-titulo").textContent = ficha.revisoes.some((x) => x.minha) ? "Rever de novo" : "A tua revisão";
     $("rf-anterior").disabled = idx === 0; $("rf-seguinte").disabled = idx === lista.length - 1;
     mostrar("revisao-ficha");
+    for (const f of app.naFichaRevisao) f(ficha);
   }
+  app.recarregarFicha = () => abrirFicha(atualIdx);
 
   document.querySelectorAll("[data-decisao]").forEach((b) => b.addEventListener("click", () => {
     decisao = b.dataset.decisao;
@@ -1069,5 +1071,6 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
 })();
 </script>
 <script src="escola.js"></script>
+<script src="conteudo.js"></script>
 </body>
 </html>

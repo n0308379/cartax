@@ -55,6 +55,18 @@
       return r;
     };
 
+    // As perguntas do site com as correções feitas neste browser (0006). Diferença para a base de
+    // dados: aqui a correção substitui logo a pergunta (que volta à revisão), mesmo se já estava publicada.
+    function conteudoAtual(d) {
+      const base = opcoes.conteudo || conteudoDoSite();
+      if (!base || !d || !d.correcoes || !Object.keys(d.correcoes).length) return base;
+      const aplicar = (q) => { const k = d.correcoes[q.id]; return k ? { ...q, enunciado: k.enunciado, opcoes: k.opcoes, cena: k.cena === undefined ? q.cena : k.cena } : q; };
+      const explicacoes = { ...base.explicacoes };
+      for (const [codigo, k] of Object.entries(d.correcoes)) explicacoes[codigo] = { explicacao: k.regra, artigo: k.artigo, exemplo: k.exemplo, erradas: k.erradas };
+      return { ...base, banco: base.banco.map(aplicar), semCena: base.semCena.map(aplicar), explicacoes };
+    }
+    const eConteudo = (d, u) => aal2(d) && !!u && ["admin", "conteudo"].includes(u.perfil.papel_plataforma);
+
     // ---------- Escolas (as mesmas regras da migração 0005) ----------
     const agora = () => new Date().toISOString();
     const NOMES_PERFIL = ["admin", "secretaria", "instrutor", "revisor"];
@@ -202,7 +214,7 @@
       async listaRevisao() {
         const d = ler(); const u = atual(d);
         if (!podeRever(d, u)) return { ok: true, lista: [] };
-        const c = opcoes.conteudo || conteudoDoSite();
+        const c = conteudoAtual(d);
         if (!c) return { erro: "As perguntas não foram carregadas." };
         return { ok: true, lista: todasAsPerguntas(c).map((q) => {
           const rs = (d.revisoes || {})[q.id] || [];
@@ -218,7 +230,7 @@
       async perguntaParaRever(codigo) {
         const d = ler(); const u = atual(d);
         if (!podeRever(d, u)) return { erro: "Não tens acesso a isto." };
-        const c = opcoes.conteudo || conteudoDoSite();
+        const c = conteudoAtual(d);
         const q = c && [...c.banco, ...c.semCena].find((x) => x.id === codigo);
         if (!q) return { erro: "Pergunta não encontrada." };
         const e = c.explicacoes[q.id] || {};
@@ -242,6 +254,7 @@
         if (!["aprovada", "alteracao"].includes(decisao)) return { erro: "Decisão inválida." };
         const com = String(comentario || "").trim();
         if (decisao === "alteracao" && !com) return { erro: "Escreve o que tem de ser corrigido." };
+        if (((d.correcoes || {})[codigo] || {}).autor === u.id) return { erro: "Ninguém revê uma pergunta que escreveu." };
         d.revisoes = d.revisoes || {}; d.estados = d.estados || {};
         const rs = (d.revisoes[codigo] = d.revisoes[codigo] || []);
         const certificado = !!u.perfil.revisor_certificado;
@@ -259,7 +272,7 @@
       async percurso() {
         const d = ler(); const u = atual(d);
         if (!u) return { erro: "Sessão terminada." };
-        const c = opcoes.conteudo || conteudoDoSite();
+        const c = conteudoAtual(d);
         if (!c) return { erro: "As perguntas não foram carregadas." };
         const ultima = ultimasRespostas(d, u);
         const temas = new Map();
@@ -277,7 +290,7 @@
       async perguntasDoTema(nivel) {
         const d = ler(); const u = atual(d);
         if (!u) return { erro: "Sessão terminada." };
-        const c = opcoes.conteudo || conteudoDoSite();
+        const c = conteudoAtual(d);
         if (!c) return { erro: "As perguntas não foram carregadas." };
         const ultima = ultimasRespostas(d, u);
         const n = Number(String(nivel).replace("tema-", ""));
@@ -306,7 +319,7 @@
         const d = ler(); const u = atual(d);
         const p = u && progressoDe(d, u);
         if (!p || !p.sessoes[sessao] || p.sessoes[sessao].fim) return { erro: "Esta sessão já terminou. Volta ao percurso e começa outra." };
-        const c = opcoes.conteudo || conteudoDoSite();
+        const c = conteudoAtual(d);
         const q = c && todasAsPerguntas(c).find((x) => x.id === versao);
         if (!q || estadoDe(d, q.id) !== "publicada") return { erro: "Esta pergunta não está disponível." };
         const i = Number(String(opcao).split("#")[1]) - 1;
@@ -332,6 +345,68 @@
         gravar(d);
         return { ok: true, pct };
       },
+
+      // ---------- Correções das perguntas (0006) ----------
+      async pedidosDeCorrecao() {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { ok: true, pedidos: [] };
+        const c = conteudoAtual(d);
+        return { ok: true, pedidos: todasAsPerguntas(c).filter((q) => estadoDe(d, q.id) === "a_rever").map((q) => ({
+          versao: q.id, codigo: q.id, tema: q.tema, numero: ((d.correcoes || {})[q.id] || { numero: 1 }).numero, enunciado: q.enunciado, publicada: false,
+          pedidos: ((d.revisoes || {})[q.id] || []).filter((r) => r.decisao === "alteracao")
+            .map((r) => ({ revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha, comentario: r.comentario, criado_em: r.criado_em })),
+        })) };
+      },
+
+      async perguntaParaCorrigir(codigo) {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { erro: "Não tens acesso a isto." };
+        const c = conteudoAtual(d);
+        const q = todasAsPerguntas(c).find((x) => x.id === String(codigo).trim());
+        if (!q) return { erro: "Pergunta não encontrada." };
+        const e = c.explicacoes[q.id] || {};
+        let k = 0;
+        return { ok: true, pergunta: {
+          versao: q.id, codigo: q.id, tema: q.tema, numero: ((d.correcoes || {})[q.id] || { numero: 1 }).numero, estado: estadoDe(d, q.id),
+          tipo_cena: tipoCena(q), enunciado: q.enunciado, regra: e.explicacao || "", artigo: e.artigo || "", exemplo: e.exemplo || "",
+          publicada: estadoDe(d, q.id) === "publicada",
+          opcoes: q.opcoes.map(([texto, certa]) => ({ texto, correta: !!certa, explicacao: certa ? null : (e.erradas || {})[String(++k)] || null })),
+          cena: q.cena ? { tipo: "ilustracao", descricao: q.cena } : tipoCena(q) === "fotografia" ? { tipo: "fotografia", prompt: q.imagem || "" } : null,
+          pedidos: ((d.revisoes || {})[q.id] || []).filter((r) => r.decisao === "alteracao")
+            .map((r) => ({ revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha, comentario: r.comentario, criado_em: r.criado_em })),
+        } };
+      },
+
+      async corrigirPergunta(codigo, dados) {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { erro: "Não tens acesso a isto." };
+        const t = (x) => String(x || "").trim();
+        if (!t(dados.enunciado)) return { erro: "Falta o enunciado." };
+        if (!t(dados.regra)) return { erro: "Falta a explicação (a regra)." };
+        if (!t(dados.artigo)) return { erro: "Falta a base legal." };
+        if (!t(dados.exemplo)) return { erro: "Falta o exemplo." };
+        const ops = Array.isArray(dados.opcoes) ? dados.opcoes : [];
+        if (ops.length < 2 || ops.length > 4) return { erro: "A pergunta tem de ter entre 2 e 4 respostas." };
+        if (ops.some((o) => !t(o.texto))) return { erro: "Há uma resposta sem texto." };
+        if (ops.some((o) => !o.correta && !t(o.explicacao))) return { erro: "Cada resposta errada precisa da sua ajuda." };
+        if (ops.filter((o) => o.correta).length !== 1) return { erro: "Tem de haver exatamente uma resposta certa." };
+        const anterior = (d.correcoes || {})[codigo] || { numero: 1 };
+        const erradas = {}; let k = 0;
+        for (const o of ops) if (!o.correta) erradas[String(++k)] = t(o.explicacao);
+        d.correcoes = d.correcoes || {}; d.estados = d.estados || {}; d.revisoes = d.revisoes || {};
+        d.correcoes[codigo] = { numero: anterior.numero + 1, autor: u.id, enunciado: t(dados.enunciado), regra: t(dados.regra), artigo: t(dados.artigo),
+          exemplo: t(dados.exemplo), opcoes: ops.map((o) => [t(o.texto), !!o.correta]), erradas,
+          cena: dados.cena && dados.cena.descricao !== undefined ? dados.cena.descricao : anterior.cena };
+        d.estados[codigo] = "em_revisao"; d.revisoes[codigo] = [];
+        gravar(d);
+        return { ok: true, versao: codigo };
+      },
+
+      // As revisões feitas na ficha sem login só se importam no Supabase.
+      async revisoesPorConfirmar() { return { ok: true, revisoes: [] }; },
+      async revisoesImportadasPorConfirmar() { return { ok: true, revisoes: [] }; },
+      async confirmarRevisaoImportada() { return { erro: "No modo local não há revisões importadas." }; },
+      async descartarRevisaoImportada() { return { erro: "No modo local não há revisões importadas." }; },
 
       // ---------- Escolas, convites e painel ----------
       async escolasDaPlataforma() {
@@ -520,7 +595,7 @@
       async alunosDaEscola(escola) {
         const d = listas(ler()); const u = atual(d);
         if (!membro(d, u, escola, ["admin", "secretaria", "instrutor", "revisor"])) return { ok: true, alunos: [] };
-        const c = opcoes.conteudo || conteudoDoSite();
+        const c = conteudoAtual(d);
         const disponiveis = c ? todasAsPerguntas(c).filter((q) => estadoDe(d, q.id) === "publicada").length : 0;
         const limite = new Date(Date.now() - 30 * 864e5).toISOString();
         return { ok: true, alunos: d.inscricoes.filter((i) => i.escola === escola && i.estado === "ativa").map((i) => {
@@ -545,7 +620,7 @@
         if (!u || aluno === u.id || !podeVerAtividade(d, u, aluno, agora())) return { erro: "Não tens acesso a isto." };
         const i = inscricaoAtiva(d, aluno);
         registar(d, u, "ver_aluno", i.escola, { aluno }); gravar(d);
-        const c = opcoes.conteudo || conteudoDoSite() || { banco: [], semCena: [] };
+        const c = conteudoAtual(d) || { banco: [], semCena: [] };
         const qs = todasAsPerguntas(c);
         const p = (d.progresso || {})[aluno] || { sessoes: {}, respostas: [] };
         const resp = p.respostas.filter((r) => podeVerAtividade(d, u, aluno, r.em));
@@ -623,7 +698,7 @@
         },
         publicarTodas() {   // simula a revisão feita: todas as perguntas ficam disponíveis no percurso
           const d = ler(); d.estados = d.estados || {};
-          const c = opcoes.conteudo || conteudoDoSite(); if (!c) return;
+          const c = conteudoAtual(d); if (!c) return;
           for (const q of todasAsPerguntas(c)) d.estados[q.id] = "publicada";
           gravar(d); avisar("USER_UPDATED");
         },

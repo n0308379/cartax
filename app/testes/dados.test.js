@@ -254,6 +254,30 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   t("a Rita não abre fichas", !!(await E.fichaAluno(al[0].aluno)).erro, true);
   t("a Rita sai da escola", [(await E.sairDaEscola()).ok, D.versao(await E.sessao())], [true, "gratis"]);
 
+  // Correções no modo local (0006)
+  const F = Local.criar({ conteudo: C, relogio: () => agora3 });
+  const mfaF = async () => { const f = await F.mfaInscrever("t"); await F.mfaVerificar(f.id, await T.codigo(f.segredo, agora3)); };
+  await F.registar({ email: "ana@x.pt", password: "abcdef12", alcunha: "Ana", declara16: true, aceitaTermos: true });
+  F.demo.tornarInstrutor(); F.demo.confirmarLicenca(); await mfaF();
+  await F.rever("1.2", "alteracao", "A B também pode estar certa.");
+  await F.sair();
+  await F.registar({ email: "eunice@x.pt", password: "abcdef12", alcunha: "Eunice", declara16: true, aceitaTermos: true });
+  F.demo.tornarAdminPlataforma(); await mfaF();
+  const pdc = (await F.pedidosDeCorrecao()).pedidos;
+  t("a CartaX vê o pedido de correção da 1.2", pdc.map((x) => [x.codigo, x.pedidos[0].revisor, x.pedidos[0].comentario]), [["1.2", "Ana", "A B também pode estar certa."]]);
+  const p12 = (await F.perguntaParaCorrigir("1.2")).pergunta;
+  t("ficha para corrigir com as respostas e as ajudas", [p12.opcoes.length, p12.opcoes.filter((o) => o.correta).length, p12.opcoes.filter((o) => o.explicacao).length], [3, 1, 2]);
+  t("sem a resposta certa é recusada", (await F.corrigirPergunta("1.2", { ...p12, opcoes: p12.opcoes.map((o) => ({ ...o, correta: false, explicacao: "x" })) })).erro, "Tem de haver exatamente uma resposta certa.");
+  t("versão nova criada", (await F.corrigirPergunta("1.2", { ...p12, enunciado: "1.2 revista" })).ok, true);
+  t("sai dos pedidos e volta à revisão com o texto novo", [(await F.pedidosDeCorrecao()).pedidos.length, (await F.perguntaParaCorrigir("1.2")).pergunta.numero, (await F.perguntaParaCorrigir("1.2")).pergunta.enunciado], [0, 2, "1.2 revista"]);
+  F.demo.tornarInstrutor(); F.demo.confirmarLicenca();
+  t("quem escreveu não revê", (await F.rever("1.2", "aprovada")).erro, "Ninguém revê uma pergunta que escreveu.");
+  await F.sair(); await F.entrar({ email: "ana@x.pt", password: "abcdef12" });
+  { const s = await F.sessao(); await F.mfaVerificar(s.fatores[0].id, await F.demo.codigoAtual(s.fatores[0].id)); }
+  t("a Ana aprova a versão 2 e fica publicada", (await F.rever("1.2", "aprovada")).resultado, "publicada");
+  const pq12 = (await F.perguntasDoTema("tema-1")).perguntas.find((q) => q.codigo === "1.2");
+  t("o aluno pratica a versão nova", pq12.enunciado, "1.2 revista");
+
   // Escolas no modo Supabase (cliente simulado): chama as funções da 0005
   const re = [];
   const SE = Supa.criar({ cliente: { ...cliente, rpc: (nome, args) => { re.push([nome, args]);

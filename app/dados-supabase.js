@@ -21,7 +21,8 @@
     if (/sem acesso/i.test(m) && opcoes.sessaoDePratica) return "Esta sessão já terminou. Volta ao percurso e começa outra.";
     if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
     if (/could not find the function|PGRST202/i.test(m)) {
-      const script = /criar_escola|escolas_da_plataforma|convid|convite|equipa_da_escola|desativar_membro|codigo|entrar_na_escola|sair_da_escola|partilhar_historico|alunos_da_escola|ficha_aluno|atribuir_instrutor|consultas_ao_meu/.test(m) ? ["as escolas", "0005"]
+      const script = /pedidos_de_correcao|corrigir|revisoes_por_confirmar|revisao_importada|revisoes_importadas/.test(m) ? ["as correções", "0006"]
+        : /criar_escola|escolas_da_plataforma|convid|convite|equipa_da_escola|desativar_membro|codigo|entrar_na_escola|sair_da_escola|partilhar_historico|alunos_da_escola|ficha_aluno|atribuir_instrutor|consultas_ao_meu/.test(m) ? ["as escolas", "0005"]
         : /percurso|perguntas_do_tema|iniciar_sessao|responder|terminar_sessao/.test(m) ? ["o percurso", "0004"] : ["a revisão", "0003"];
       return "A base de dados ainda não tem " + script[0] + ". Corre o script " + script[1] + " no SQL Editor do Supabase.";
     }
@@ -194,6 +195,24 @@
         const { data, error } = await sb.rpc("terminar_sessao", { sessao });
         return error ? { erro: traduzir(error, { sessaoDePratica: true }) } : { ok: true, pct: data == null ? null : Number(data) };
       },
+
+      // ---------- Correções das perguntas e revisões importadas (funções da migração 0006) ----------
+      pedidosDeCorrecao: () => lista("pedidos_de_correcao", {}, "pedidos"),
+      async perguntaParaCorrigir(codigo) {
+        const r = await chamar("pergunta_para_corrigir", { codigo: String(codigo).trim() });
+        return r.erro ? r : r.data ? { ok: true, pergunta: r.data } : { erro: "Pergunta não encontrada." };
+      },
+      async corrigirPergunta(versao, dados) {
+        const r = await chamar("corrigir_pergunta", { versao, dados });
+        return r.erro ? r : { ok: true, versao: r.data };
+      },
+      revisoesPorConfirmar: (versao) => lista("revisoes_por_confirmar", { versao }, "revisoes"),
+      revisoesImportadasPorConfirmar: () => lista("revisoes_importadas_por_confirmar", {}, "revisoes"),
+      async confirmarRevisaoImportada(importada) {
+        const r = await chamar("confirmar_revisao_importada", { importada });
+        return r.erro ? r : { ok: true, resultado: r.data };
+      },
+      descartarRevisaoImportada: (importada) => feito("descartar_revisao_importada", { importada }),
 
       // ---------- Escolas, convites e painel (funções da migração 0005) ----------
       escolasDaPlataforma: () => lista("escolas_da_plataforma", {}, "escolas"),
