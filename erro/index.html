@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CartaX · Vê o erro</title>
+<meta name="description" content="Protótipo da CartaX: vê a situação, descobre o que o condutor fez de errado e o que devia ter feito.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+  :root{
+    --bg:#F5F3EE; --paper:#FFFFFF; --ink:#1C1F26; --soft:#4A5160; --line:#E2DFD6;
+    --blue:#1E63C4; --blue-bg:#E7F0FB; --ok:#1F7A4D; --ok-bg:#E3F3EA; --warn:#8A5A00; --warn-bg:#FBF0D9;
+    --bad:#B3261E; --bad-bg:#FBE9E7; --dark:#1C1F26;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Atkinson Hyperlegible',Arial,sans-serif;font-size:17px;line-height:1.5}
+  button{font:inherit}
+  .top{background:var(--dark);color:#F5F3EE;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));position:sticky;top:0;z-index:5}
+  .top-in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+  .logo{font-family:'Barlow Condensed',Arial,sans-serif;font-weight:700;font-size:24px;display:flex;align-items:center;gap:6px;color:#F5F3EE;text-decoration:none}
+  .logo span{background:var(--blue);padding:0 8px;border-radius:6px}
+  .logo small{font-family:'Atkinson Hyperlegible',Arial,sans-serif;font-weight:400;font-size:15px;color:#C9CED8;margin-left:6px}
+  .selo{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#3A3F4B;color:#F2B634;border-radius:6px;padding:2px 8px}
+  main{max-width:760px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:16px}
+  h1{font-family:'Barlow Condensed',Arial,sans-serif;font-weight:700;font-size:clamp(30px,7vw,42px);line-height:1.1;margin:0;text-wrap:balance}
+  h2{font-family:'Barlow Condensed',Arial,sans-serif;font-weight:700;font-size:22px;margin:0 0 8px}
+  .eyebrow{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin:0}
+  .muted{color:var(--soft)}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .bt{display:block;width:100%;border:none;border-radius:12px;padding:14px 16px;font-weight:700;font-size:19px;cursor:pointer;text-align:center;text-decoration:none}
+  .bt.pri{background:var(--blue);color:#fff}
+  .bt.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .bt:focus-visible,.op:focus-visible,.link:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .link{background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;padding:0;text-decoration:underline}
+  /* cena */
+  .palco{position:relative;border-radius:14px;overflow:hidden;background:#3c6b3f;border:1px solid var(--line);max-width:460px;width:100%;margin:0 auto;aspect-ratio:1/1}
+  .palco canvas{display:block;width:100%;height:100%}
+  .legenda{position:absolute;left:10px;right:10px;top:10px;background:rgba(28,31,38,.82);color:#F5F3EE;border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.35;text-align:center}
+  .controlo{display:flex;gap:10px;align-items:center;max-width:460px;width:100%;margin:0 auto}
+  .controlo .barra{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+  .controlo .barra i{display:block;height:100%;width:0;background:var(--blue)}
+  .controlo button{flex:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer;color:var(--ink)}
+  /* perguntas */
+  .enun{font-size:20px;font-weight:700;line-height:1.4;margin:0}
+  .ops{display:flex;flex-direction:column;gap:10px}
+  .op{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;color:var(--ink);font-size:18px;line-height:1.4}
+  .op .l{font-family:'Barlow Condensed',Arial,sans-serif;font-weight:700;font-size:20px;min-width:1.2em;color:var(--soft)}
+  .op:disabled{cursor:default}
+  .op.certa{border-color:var(--ok);background:var(--ok-bg)}
+  .op.certa .l{color:var(--ok)}
+  .op.errada{border-color:var(--bad);background:var(--bad-bg)}
+  .op.errada .l{color:var(--bad)}
+  .op.apagada{opacity:.55}
+  .fb{border-radius:12px;padding:14px 16px;margin:0}
+  .fb.ok{background:var(--ok-bg);border:1px solid #A8D5BC}
+  .fb.bad{background:var(--bad-bg);border:1px solid #E9B8B3}
+  .fb b{display:block;font-family:'Barlow Condensed',Arial,sans-serif;font-size:22px;margin-bottom:2px}
+  .fb.ok b{color:var(--ok)}.fb.bad b{color:var(--bad)}
+  .passos{display:flex;gap:6px}
+  .passos i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+  .passos i.feito{background:var(--blue)}
+  .lei{font-size:15px;color:var(--soft);margin:8px 0 0}
+  .nota{font-size:15px;color:var(--soft)}
+  footer{max-width:760px;margin:0 auto;padding:0 16px 32px;font-size:14px;color:var(--soft)}
+  .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="../" aria-label="CartaX, página inicial"><span>Carta</span>X<small>Vê o erro</small></a>
+  <span class="selo">Protótipo</span>
+</div></header>
+
+<main id="main">
+  <div>
+    <p class="eyebrow" id="tema"></p>
+    <h1 id="titulo"></h1>
+    <p class="muted" id="instrucao"></p>
+  </div>
+
+  <div class="palco">
+    <canvas id="cena" width="360" height="360" role="img"></canvas>
+    <p class="legenda" id="legenda" hidden></p>
+  </div>
+  <p class="so-leitor" id="descricao"></p>
+  <div class="controlo">
+    <button type="button" id="tocar">▶ Ver a situação</button>
+    <div class="barra" aria-hidden="true"><i id="progresso"></i></div>
+  </div>
+
+  <section class="card" id="pergunta" hidden aria-live="polite">
+    <div class="passos" aria-hidden="true"><i id="p1"></i><i id="p2"></i></div>
+    <p class="eyebrow" id="qnum" style="margin-top:12px"></p>
+    <p class="enun" id="enunciado"></p>
+    <div class="ops" id="opcoes" role="group" aria-label="Respostas" style="margin-top:12px"></div>
+    <div id="feedback" style="margin-top:12px"></div>
+    <button class="bt pri" type="button" id="seguinte" hidden style="margin-top:12px">Seguinte</button>
+  </section>
+
+  <section id="fim" hidden>
+    <div class="card">
+      <p class="eyebrow">Resultado</p>
+      <h2 id="resultado"></h2>
+      <button class="bt pri" type="button" id="verCerto">▶ Ver como devia ser</button>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>A regra</h2>
+      <p id="regra" style="margin:0"></p>
+      <h2 style="margin-top:14px">Exemplo</h2>
+      <p id="exemplo" style="margin:0"></p>
+      <p class="lei" id="lei"></p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <button class="bt sec" type="button" id="outra">Ver outra variante</button>
+      <p class="nota" style="margin:12px 0 0">A cena muda um pouco de cada vez (cores, distâncias, tempos), para se aprender a regra e não a imagem.</p>
+    </div>
+  </section>
+
+  <div class="card">
+    <h2>Sobre este protótipo</h2>
+    <p class="nota" style="margin:0">«Vê o erro» mostra uma situação em que um condutor faz algo errado. O aluno diz o que estava errado e o que devia ter sido feito, e no fim vê a versão certa. As situações são desenhadas e animadas pela CartaX, sem imagens de terceiros nem inteligência artificial, e cada uma é revista por um instrutor antes de entrar na app.</p>
+    <p class="nota" style="margin:10px 0 0">Que situações vê mais vezes nas aulas? Diga-nos: <a href="mailto:skyxlee.eunice.lee@gmail.com">skyxlee.eunice.lee@gmail.com</a>.</p>
+  </div>
+</main>
+<footer>Situação escrita pela CartaX a partir do Código da Estrada · cartax.skyxlee.com</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- A situação (como dados: no futuro vem da base de dados, revista por um instrutor) ---------- */
+  const SITUACAO = {
+    id: "rotunda-entrada",
+    tema: "Prioridades · rotundas",
+    titulo: "A entrada na rotunda",
+    instrucao: "Repara no carro azul. Vê a situação até ao fim e depois responde a duas perguntas.",
+    descricao: "Vista de cima de uma rotunda. O carro azul chega pela entrada de baixo. Um carro cinzento já circula na rotunda e aproxima-se pela esquerda do carro azul. O carro azul entra sem abrandar e o carro cinzento tem de travar a fundo.",
+    descricaoCerta: "O carro azul abranda e para na linha de cedência de passagem. Deixa passar o carro cinzento, que já circulava na rotunda, e só depois entra e sai na primeira saída, com o pisca ligado.",
+    perguntas: [
+      { enunciado: "O que fez de errado o condutor do carro azul?", opcoes: [
+        { texto: "Entrou na rotunda sem ceder a passagem ao carro que já circulava nela.", certa: true },
+        { texto: "Circulou na rotunda no sentido contrário ao dos ponteiros do relógio.",
+          ajuda: "Isso não é erro: em Portugal, as rotundas fazem-se nesse sentido, com a placa central à esquerda." },
+        { texto: "Não buzinou para avisar que ia entrar.",
+          ajuda: "Buzinar não dá prioridade a ninguém. A buzina serve para evitar um acidente, não para pedir passagem." },
+        { texto: "Parou antes da linha e atrasou o trânsito.",
+          ajuda: "Repara outra vez: o carro azul não parou nem abrandou. Esse foi precisamente o problema." },
+      ] },
+      { enunciado: "O que devia ter feito?", opcoes: [
+        { texto: "Abrandar e, se preciso, parar na linha; deixar passar o carro cinzento e só depois entrar.", certa: true },
+        { texto: "Entrar, porque quem vem da direita tem prioridade.",
+          ajuda: "Nas rotundas não vale a regra da direita: quem entra cede sempre a passagem a quem já circula nela, venha de onde vier." },
+        { texto: "Acelerar para entrar antes de o carro cinzento chegar.",
+          ajuda: "Acelerar para «ganhar» a entrada é o que obriga o outro a travar. Se não há espaço com folga, espera-se." },
+        { texto: "Ligar o pisca para a direita: assim o carro cinzento sabe que ele vai entrar.",
+          ajuda: "O pisca avisa, mas não dá prioridade. Quem entra na rotunda cede a passagem a quem já circula nela." },
+      ] },
+    ],
+    regra: "Quem entra numa rotunda cede a passagem a todos os veículos que já circulam nela, seja qual for a via em que vão. Abranda ao aproximar-te, olha para a esquerda e só entra quando a tua entrada não obrigar ninguém a travar.",
+    exemplo: "Chegas a uma rotunda e vês um carro a circular, a aproximar-se pela tua esquerda. Mesmo que ainda esteja a alguma distância, se entrares e ele tiver de travar, a entrada não era tua: esperas que passe.",
+    lei: "Base legal: Código da Estrada, art. 14.º-A, n.º 1, alínea a), e art. 31.º.",
+  };
+
+  /* ---------- Números aleatórios reprodutíveis (a variante) ---------- */
+  const rng = (seed) => { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+  const baralhar = (xs, r) => { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* ---------- Geometria ---------- */
+  const W = 360, H = 360, CX = 180, CY = 180, R_EXT = 118, R_INT = 60, RC = 89, BRACO = 30;
+  const COR = { asfalto: "#4a4e55", tinta: "#ece8dc", relva: "#3c6b3f", relva2: "#46774a", arvore: "#2f5c33", azul: "#5b9be6",
+                ambar: "#f2b634", vermelho: "#d63d2f", passeio: "#7c7f84" };
+  const CINZENTOS = ["#c9c3b4", "#8d939b", "#a35b4a", "#d9d3c3", "#59705b", "#9a8f7d"];
+  const rad = (g) => (g * Math.PI) / 180;
+  const noAnel = (g, r = RC) => ({ x: CX + r * Math.cos(rad(g)), y: CY + r * Math.sin(rad(g)) });
+
+  // Caminho feito de pontos amostrados; posição e direção a uma distância s do início.
+  function caminho(pontos) {
+    const acum = [0];
+    for (let i = 1; i < pontos.length; i++) acum.push(acum[i - 1] + Math.hypot(pontos[i].x - pontos[i - 1].x, pontos[i].y - pontos[i - 1].y));
+    const total = acum[acum.length - 1];
+    function em(s) {
+      s = Math.max(0, Math.min(total, s));
+      let i = 1; while (i < acum.length - 1 && acum[i] < s) i++;
+      const a = pontos[i - 1], b = pontos[i], k = (s - acum[i - 1]) / ((acum[i] - acum[i - 1]) || 1);
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, ang: Math.atan2(b.x - a.x, -(b.y - a.y)) };
+    }
+    // Distância ao longo do caminho até ao ponto mais próximo de p (para marcar pontos de referência).
+    function ate(p) { let m = 0, d = Infinity; pontos.forEach((q, i) => { const e = Math.hypot(q.x - p.x, q.y - p.y); if (e < d) { d = e; m = acum[i]; } }); return m; }
+    return { total, em, ate };
+  }
+  const reta = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+  const curva = (a, c, b, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t;
+    return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }; });
+  // Arco no anel, no sentido da circulação (contrário aos ponteiros do relógio: o ângulo desce no ecrã).
+  const arco = (g0, g1, passo = 2) => { const p = []; for (let g = g0; g >= g1; g -= passo) p.push(noAnel(g)); return p; };
+
+  // Saída para a direita (leste), na via da direita (a de baixo).
+  const SAIDA = [...curva(noAnel(18), { x: 271, y: 195 }, { x: 300, y: 195 }), ...reta({ x: 300, y: 195 }, { x: 420, y: 195 })];
+  // O carro azul vem de baixo, na via da direita (a da direita, para quem sobe).
+  const caminhoAzul = () => caminho([...reta({ x: 195, y: 392 }, { x: 195, y: 302 }, 30), ...curva({ x: 195, y: 302 }, { x: 197, y: 270 }, noAnel(68)), ...arco(66, 20), ...SAIDA]);
+  const LINHA_Y = 296;                       // linha de cedência de passagem na entrada de baixo
+
+  /* ---------- Desenho ---------- */
+  function rr(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.fill(); }
+  function carro(c, p, cor, o = {}) {
+    c.save(); c.translate(p.x, p.y); c.rotate(p.ang);
+    const w = 24, h = 40;
+    c.fillStyle = "rgba(0,0,0,.18)"; rr(c, -w / 2 + 2, -h / 2 + 3, w, h, 6);
+    c.fillStyle = cor; rr(c, -w / 2, -h / 2, w, h, 6);
+    c.fillStyle = "rgba(10,12,15,.6)"; rr(c, -w / 2 + 3, -h / 2 + 8, w - 6, 9, 2);
+    c.fillStyle = "rgba(10,12,15,.45)"; rr(c, -w / 2 + 3, h / 2 - 12, w - 6, 6, 2);
+    if (o.pisca) { c.fillStyle = COR.ambar; const sx = o.pisca === "D" ? w / 2 - 2 : -w / 2 + 2; c.beginPath(); c.arc(sx, -h / 2 + 3, 4, 0, 7); c.arc(sx, h / 2 - 3, 4, 0, 7); c.fill(); }
+    if (o.travao) { c.fillStyle = "#ff3b2f"; c.fillRect(-w / 2 + 2, h / 2 - 3, 7, 3); c.fillRect(w / 2 - 9, h / 2 - 3, 7, 3);
+      c.fillStyle = "rgba(255,59,47,.25)"; c.beginPath(); c.arc(0, h / 2 + 4, 14, 0, 7); c.fill(); }
+    c.restore();
+  }
+  function sinalCedencia(c, x, y) {
+    c.fillStyle = "#6b6f75"; c.fillRect(x - 1.5, y, 3, 16);
+    c.beginPath(); c.moveTo(x - 11, y - 9); c.lineTo(x + 11, y - 9); c.lineTo(x, y + 9); c.closePath();
+    c.fillStyle = COR.vermelho; c.fill();
+    c.beginPath(); c.moveTo(x - 6.5, y - 6); c.lineTo(x + 6.5, y - 6); c.lineTo(x, y + 4); c.closePath();
+    c.fillStyle = "#fff"; c.fill();
+  }
+  function cenario(c, v) {
+    c.fillStyle = COR.relva; c.fillRect(0, 0, W, H);
+    // manchas de relva e árvores, da variante
+    c.fillStyle = COR.relva2; v.manchas.forEach((m) => { c.beginPath(); c.arc(m.x, m.y, m.r, 0, 7); c.fill(); });
+    c.fillStyle = COR.arvore; v.arvores.forEach((a) => { c.beginPath(); c.arc(a.x, a.y, a.r, 0, 7); c.fill(); });
+    // braços (estradas de entrada e saída)
+    c.fillStyle = COR.asfalto;
+    c.fillRect(CX - BRACO, 0, BRACO * 2, H); c.fillRect(0, CY - BRACO, W, BRACO * 2);
+    c.beginPath(); c.arc(CX, CY, R_EXT, 0, 7); c.fill();
+    // ilha central
+    c.fillStyle = COR.tinta; c.beginPath(); c.arc(CX, CY, R_INT + 3, 0, 7); c.fill();
+    c.fillStyle = COR.relva2; c.beginPath(); c.arc(CX, CY, R_INT, 0, 7); c.fill();
+    c.fillStyle = COR.arvore; c.beginPath(); c.arc(CX - 10, CY - 6, 16, 0, 7); c.arc(CX + 14, CY + 10, 12, 0, 7); c.fill();
+    // linhas: separadoras dos braços (tracejadas) e limites
+    c.strokeStyle = COR.tinta; c.lineWidth = 2; c.setLineDash([10, 8]);
+    [[CX, 0, CX, CY - R_EXT], [CX, CY + R_EXT, CX, H], [0, CY, CX - R_EXT, CY], [CX + R_EXT, CY, W, CY]].forEach(([a, b, d, e]) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); });
+    c.setLineDash([]);
+    // linha de cedência de passagem e triângulos em cada entrada (só se desenha a de baixo em detalhe)
+    c.setLineDash([6, 5]); c.lineWidth = 3;
+    const entradas = [[CX, LINHA_Y, CX + BRACO, LINHA_Y], [CX - BRACO, H - LINHA_Y, CX, H - LINHA_Y], [LINHA_Y, CY - BRACO, LINHA_Y, CY], [H - LINHA_Y, CY, H - LINHA_Y, CY + BRACO]];
+    entradas.forEach(([a, b, d, e]) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); });
+    c.setLineDash([]);
+    c.fillStyle = COR.tinta;
+    for (let x = CX + 5; x < CX + BRACO - 2; x += 8) { c.beginPath(); c.moveTo(x, LINHA_Y + 6); c.lineTo(x + 6, LINHA_Y + 6); c.lineTo(x + 3, LINHA_Y + 12); c.closePath(); c.fill(); }
+    sinalCedencia(c, CX + BRACO + 14, LINHA_Y + 14);
+    // seta da circulação na ilha
+    c.strokeStyle = "rgba(236,232,220,.8)"; c.lineWidth = 3; c.beginPath(); c.arc(CX, CY, R_INT - 14, rad(-30), rad(-150), true); c.stroke();
+    const pt = { x: CX + (R_INT - 14) * Math.cos(rad(-150)), y: CY + (R_INT - 14) * Math.sin(rad(-150)) };
+    c.fillStyle = "rgba(236,232,220,.8)"; c.beginPath(); c.moveTo(pt.x - 6, pt.y - 2); c.lineTo(pt.x + 4, pt.y - 6); c.lineTo(pt.x + 1, pt.y + 6); c.closePath(); c.fill();
+  }
+  function etiqueta(c, p, texto) {
+    c.font = "700 13px 'Atkinson Hyperlegible', Arial"; const w = c.measureText(texto).width + 14;
+    const x = Math.min(W - w - 4, p.x + 18), y = Math.min(H - 30, p.y - 30);
+    c.fillStyle = "rgba(28,31,38,.85)"; rr(c, x, y, w, 22, 6);
+    c.fillStyle = "#fff"; c.fillText(texto, x + 7, y + 15);
+  }
+  function aviso(c, p, t) {
+    const r = 12 + 3 * Math.sin(t * 14);
+    c.fillStyle = COR.ambar; c.beginPath(); c.arc(p.x, p.y - 34, r, 0, 7); c.fill();
+    c.fillStyle = "#1c1f26"; c.font = "700 18px 'Barlow Condensed', Arial"; c.textAlign = "center"; c.fillText("!", p.x, p.y - 28); c.textAlign = "left";
+  }
+
+  /* ---------- As duas versões da situação: a errada (o que se vê) e a certa ---------- */
+  // Distância percorrida com velocidade v até s1, depois travagem até parar em sStop.
+  function variante(semente) {
+    const r = rng(semente);
+    const v = {
+      semente,
+      corOutro: CINZENTOS[Math.floor(r() * CINZENTOS.length)],
+      vAzul: 74 + r() * 10, vOutro: 78 + r() * 10, folga: 22 + r() * 8,   // graus entre o cinzento e o ponto onde o azul entra
+      manchas: Array.from({ length: 7 }, () => ({ x: r() * W, y: r() * H, r: 10 + r() * 22 })).filter((m) => Math.abs(m.x - CX) > BRACO + 20 && Math.abs(m.y - CY) > BRACO + 20 && Math.hypot(m.x - CX, m.y - CY) > R_EXT + 16),
+      arvores: Array.from({ length: 6 }, () => ({ x: r() * W, y: r() * H, r: 8 + r() * 8 })).filter((a) => Math.abs(a.x - CX) > BRACO + 16 && Math.abs(a.y - CY) > BRACO + 16 && Math.hypot(a.x - CX, a.y - CY) > R_EXT + 12),
+    };
+    const azul = caminhoAzul();
+    const sEntraAnel = azul.ate(noAnel(68));
+    const tEntra = sEntraAnel / v.vAzul;
+    // O cinzento circula no anel e chega ao ponto de entrada «folga» graus depois de o azul entrar: o azul obriga-o a travar.
+    const gChegada = 68 + v.folga;
+    const gInicio = gChegada + ((v.vOutro * tEntra) / RC) * (180 / Math.PI);
+    const cinzento = caminho([...arco(gInicio, 20), ...SAIDA]);
+    const sCinzentoNaEntrada = cinzento.ate(noAnel(68));   // onde o azul entra no anel
+
+    v.errada = {
+      duracao: tEntra + 0.9,
+      atores(t) {
+        const pa = azul.em(v.vAzul * t);
+        const tTrava = tEntra - 0.25;
+        let s = v.vOutro * t, trava = false;
+        if (t > tTrava) { const d = Math.min(t - tTrava, 0.65); s = v.vOutro * tTrava + v.vOutro * d - (v.vOutro / 1.3) * d * d; trava = true; }
+        return { azul: { p: pa }, outro: { p: cinzento.em(Math.min(s, sCinzentoNaEntrada - 44)), travao: trava, aviso: trava } };
+      },
+      legenda: () => null,   // sem legenda: o aluno tem de descobrir o erro sozinho
+    };
+
+    // Versão certa: o azul para com a frente na linha, espera que o cinzento passe e só depois entra.
+    const sParagem = azul.ate({ x: 195, y: LINHA_Y + 22 });
+    const sTravar = sParagem - 46;
+    const tTravar = sTravar / v.vAzul, tParado = tTravar + (2 * (sParagem - sTravar)) / v.vAzul;
+    const tCinzentoPassa = (cinzento.ate(noAnel(44)) / v.vOutro);
+    const tArranca = Math.max(tParado + 0.6, tCinzentoPassa);
+    v.certa = {
+      duracao: tArranca + 4.2,
+      atores(t) {
+        let s;
+        if (t < tTravar) s = v.vAzul * t;
+        else if (t < tParado) { const d = t - tTravar, dec = (v.vAzul * v.vAzul) / (2 * (sParagem - sTravar)); s = sTravar + v.vAzul * d - dec * d * d / 2; }
+        else if (t < tArranca) s = sParagem;
+        else { const d = t - tArranca, a = 70; s = sParagem + (d < v.vAzul / a ? a * d * d / 2 : (v.vAzul * v.vAzul) / (2 * a) + v.vAzul * (d - v.vAzul / a)); }
+        const pa = azul.em(s);
+        const pisca = s > azul.ate(noAnel(40)) && s < azul.ate({ x: 300, y: 195 }) + 20 && Math.floor(t * 3) % 2 === 0 ? "D" : null;
+        const oPisca = cinzento.em(v.vOutro * t), sOutro = v.vOutro * t;
+        const outroPisca = sOutro > cinzento.ate(noAnel(40)) && sOutro < cinzento.ate({ x: 300, y: 195 }) + 20 && Math.floor(t * 3) % 2 === 0 ? "D" : null;
+        return { azul: { p: pa, travao: t >= tTravar && t < tArranca, pisca }, outro: { p: oPisca, pisca: outroPisca } };
+      },
+      legenda: (t) => (t < tTravar ? null : t < tArranca ? "Abranda, para na linha e deixa passar quem já circula." : "Agora entra, com espaço, e faz pisca para sair."),
+    };
+    return v;
+  }
+
+  /* ---------- Reprodução ---------- */
+  const tela = document.getElementById("cena"), c = tela.getContext("2d");
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  tela.width = W * dpr; tela.height = H * dpr; c.scale(dpr, dpr);
+  let V = null, versao = "errada", t0 = null, pedido = null, aCorrer = false, depois = null;
+
+  function desenhar(t) {
+    const ver = V[versao];
+    cenario(c, V);
+    const a = ver.atores(t);
+    carro(c, a.outro.p, V.corOutro, { travao: a.outro.travao, pisca: a.outro.pisca });
+    carro(c, a.azul.p, COR.azul, { travao: a.azul.travao, pisca: a.azul.pisca });
+    if (a.outro.aviso) aviso(c, a.outro.p, t);
+    if (t < 2) etiqueta(c, a.azul.p, "carro azul");
+    const leg = ver.legenda(t), el = document.getElementById("legenda");
+    el.hidden = !leg; if (leg) el.textContent = leg;
+    document.getElementById("progresso").style.width = Math.min(100, (100 * t) / ver.duracao) + "%";
+  }
+  function passo(agora) {
+    if (t0 === null) t0 = agora;
+    const t = (agora - t0) / 1000, ver = V[versao];
+    if (t >= ver.duracao) { desenhar(ver.duracao); aCorrer = false; botao.textContent = "↺ Ver de novo"; if (depois) { const f = depois; depois = null; f(); } return; }
+    desenhar(t); pedido = requestAnimationFrame(passo);
+  }
+  function tocar(qual, aoAcabar) {
+    cancelAnimationFrame(pedido); versao = qual; t0 = null; aCorrer = true; depois = aoAcabar || null;
+    tela.setAttribute("aria-label", qual === "errada" ? SITUACAO.descricao : SITUACAO.descricaoCerta);
+    document.getElementById("descricao").textContent = qual === "errada" ? SITUACAO.descricao : SITUACAO.descricaoCerta;
+    botao.textContent = "A ver…";
+    pedido = requestAnimationFrame(passo);
+  }
+
+  /* ---------- Perguntas ---------- */
+  let semente = Number(new URLSearchParams(location.search).get("v")) || (1 + Math.floor(Math.random() * 20));
+  let atual = 0, certas = 0, viu = false;
+  const botao = document.getElementById("tocar");
+
+  function mostrarPergunta() {
+    const q = SITUACAO.perguntas[atual], r = rng(semente * 31 + atual);
+    document.getElementById("pergunta").hidden = false;
+    document.getElementById("p1").className = "feito"; document.getElementById("p2").className = atual >= 1 ? "feito" : "";
+    document.getElementById("qnum").textContent = "Pergunta " + (atual + 1) + " de " + SITUACAO.perguntas.length;
+    document.getElementById("enunciado").textContent = q.enunciado;
+    const box = document.getElementById("opcoes"); box.innerHTML = "";
+    document.getElementById("feedback").innerHTML = ""; document.getElementById("seguinte").hidden = true;
+    baralhar(q.opcoes, r).forEach((o, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "op";
+      const l = document.createElement("span"); l.className = "l"; l.textContent = "ABCD"[i];
+      const tx = document.createElement("span"); tx.textContent = o.texto;
+      b.append(l, tx); b._opcao = o;
+      b.addEventListener("click", () => responder(b));
+      box.appendChild(b);
+    });
+  }
+  function responder(b) {
+    const o = b._opcao, botoes = [...document.querySelectorAll("#opcoes .op")];
+    botoes.forEach((x) => { x.disabled = true; if (x._opcao.certa) x.classList.add("certa"); else if (x === b) x.classList.add("errada"); else x.classList.add("apagada"); });
+    if (o.certa) certas++;
+    const fb = document.createElement("p"); fb.className = "fb " + (o.certa ? "ok" : "bad");
+    const t = document.createElement("b"); t.textContent = o.certa ? "Certo!" : "Não é bem assim.";
+    fb.append(t, document.createTextNode(o.certa ? (atual === 0 ? "Quem entra na rotunda cede a passagem a quem já circula nela." : "É isso: só se entra quando a entrada não obriga ninguém a travar.") : o.ajuda));
+    document.getElementById("feedback").appendChild(fb);
+    const seg = document.getElementById("seguinte");
+    seg.textContent = atual + 1 < SITUACAO.perguntas.length ? "Seguinte" : "Ver o resultado";
+    seg.hidden = false; seg.focus({ preventScroll: true });
+    fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  document.getElementById("seguinte").addEventListener("click", () => {
+    atual++;
+    if (atual < SITUACAO.perguntas.length) return mostrarPergunta();
+    document.getElementById("pergunta").hidden = true;
+    const fim = document.getElementById("fim"); fim.hidden = false;
+    document.getElementById("resultado").textContent = certas === 2 ? "Acertaste as duas." : certas === 1 ? "Acertaste uma de duas." : "Não acertaste nenhuma, mas agora já sabes.";
+    document.getElementById("regra").textContent = SITUACAO.regra;
+    document.getElementById("exemplo").textContent = SITUACAO.exemplo;
+    document.getElementById("lei").textContent = SITUACAO.lei;
+    fim.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.getElementById("verCerto").addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); tocar("certa"); });
+  document.getElementById("outra").addEventListener("click", () => {
+    semente = semente % 20 + 1;
+    history.replaceState(null, "", "?v=" + semente);
+    iniciar(); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  botao.addEventListener("click", () => {
+    if (aCorrer) return;
+    tocar("errada", () => { if (!viu) { viu = true; mostrarPergunta(); document.getElementById("pergunta").scrollIntoView({ behavior: "smooth", block: "nearest" }); } });
+  });
+
+  function iniciar() {
+    V = variante(semente); versao = "errada"; atual = 0; certas = 0; viu = false;
+    document.getElementById("pergunta").hidden = true; document.getElementById("fim").hidden = true;
+    document.getElementById("tema").textContent = SITUACAO.tema;
+    document.getElementById("titulo").textContent = SITUACAO.titulo;
+    document.getElementById("instrucao").textContent = SITUACAO.instrucao;
+    botao.textContent = "▶ Ver a situação";
+    tela.setAttribute("aria-label", SITUACAO.descricao);
+    document.getElementById("descricao").textContent = SITUACAO.descricao;
+    desenhar(0);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!aCorrer) desenhar(0); });
+  iniciar();
+  // Para testes: avançar no tempo sem esperar pela animação.
+  window.CartaXErro = { desenhar: (qual, t) => { versao = qual; desenhar(t); }, variante: () => V };
+})();
+</script>
+</body>
+</html>

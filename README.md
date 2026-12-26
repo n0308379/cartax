@@ -13,6 +13,7 @@ CartaX é um protótipo de uma app para quem está a tirar a carta de condução
 | **Ao volante: Rotunda** | Simulador 2D. O aluno trava, acelera, muda de via e usa o pisca. O tutor avalia cada decisão: ceder à entrada, via certa, sinalização, momento do pisca e velocidade. |
 | **Missão: Vê o perigo** | Treino de perceção de risco. O aluno toca em PERIGO quando antecipa um risco (um carro a sair do estacionamento, uma bola com uma criança atrás). Quanto mais cedo, mais pontos. |
 | **Ranking** | Comparação semanal com amigos (dados de exemplo). |
+| **Vê o erro** (`erro/`, protótipo à parte) | Uma situação animada (a entrada na rotunda) em que o condutor faz algo errado. O aluno escolhe o que estava errado e o que devia ter feito, entre 4 respostas, e no fim vê a versão certa. A cena muda um pouco de cada vez (`?v=1` a `?v=20`). |
 
 ## Como experimentar
 
