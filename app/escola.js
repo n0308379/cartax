@@ -180,13 +180,16 @@
     return b;
   }
 
-  // ---------- Links de convite e de código (?convite=… ou ?codigo=…) ----------
+  Object.assign(app, { blocoPartilha, duasVezes });
+
+  // ---------- Links de convite, de código e de revisão (?convite=…, ?codigo=… ou ?rever=…) ----------
   (function guardarLink() {
     const q = new URLSearchParams(location.search);
-    const p = q.get("convite") ? { tipo: "convite", valor: q.get("convite") } : q.get("codigo") ? { tipo: "codigo", valor: q.get("codigo") } : null;
+    const p = q.get("convite") ? { tipo: "convite", valor: q.get("convite") } : q.get("codigo") ? { tipo: "codigo", valor: q.get("codigo") }
+      : q.get("rever") ? { tipo: "rever", valor: q.get("rever") } : null;
     if (!p) return;
     try { sessionStorage.setItem(PENDENTE, JSON.stringify(p)); } catch (e) { /* sem armazenamento: o link perde-se */ }
-    q.delete("convite"); q.delete("codigo");
+    q.delete("convite"); q.delete("codigo"); q.delete("rever");
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
   })();
   const pendente = () => { try { return JSON.parse(sessionStorage.getItem(PENDENTE)); } catch (e) { return null; } };
@@ -202,7 +205,8 @@
     for (const a of [avisoEntrada, avisoRegisto]) a.hidden = true;
     if (!p || !dados()) return;
     let texto = "";
-    if (p.tipo === "codigo") {
+    if (p.tipo === "rever") texto = "Entra com a tua conta de instrutor para rever a pergunta " + p.valor + ".";
+    else if (p.tipo === "codigo") {
       const r = await dados().verCodigo(p.valor);
       texto = r.ok ? "Tens o código da " + r.escola + ". Entra ou cria a tua conta para continuar." : "";
     } else {
@@ -212,11 +216,17 @@
     for (const a of [avisoEntrada, avisoRegisto]) { a.textContent = texto; a.hidden = !texto; }
   });
 
+  let notaInicio = "";
   app.antesDoInicio.push(async () => {
     const p = pendente();
     if (!p) return false;
     esquecerPendente();
     if (p.tipo === "codigo") { await abrirCodigo(p.valor); return true; }
+    if (p.tipo === "rever") {
+      if (await app.abrirFichaDe(p.valor)) return true;
+      notaInicio = "Para rever perguntas, a tua conta tem de estar na equipa de uma escola parceira. Pede o convite à tua escola ou escreve para skyxlee.eunice.lee@gmail.com.";
+      return false;
+    }
     await abrirConvite(p.valor); return true;
   });
 
@@ -284,6 +294,8 @@
 
   // ---------- Início e conta ----------
   app.noInicio.push((s) => {
+    const velha = $("in-nota"); if (velha) velha.remove();
+    if (notaInicio) { const n = el("p", "aviso", notaInicio); n.id = "in-nota"; $("in-versao").before(n); notaInicio = ""; }
     const v = $("in-versao");
     if (D.versao(s) === "gratis" && !v.hidden) {
       const f = el("form", "linha"); f.noValidate = true; f.id = "in-codigo-form";

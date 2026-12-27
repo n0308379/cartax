@@ -21,7 +21,8 @@
     if (/sem acesso/i.test(m) && opcoes.sessaoDePratica) return "Esta sessão já terminou. Volta ao percurso e começa outra.";
     if (/sem acesso/i.test(m)) return "Não tens acesso a isto. Confirma que entraste com o código da app autenticadora e que a tua escola está ativa.";
     if (/could not find the function|PGRST202/i.test(m)) {
-      const script = /exportar_os_meus_dados|apagar_a_minha_conta|porque_nao_apagar/.test(m) ? ["os teus dados", "0008"]
+      const script = /perguntas_do_link|rever_por_link|link_revisao|links_de_revisao|todas_as_revisoes|resumo_da_revisao/.test(m) ? ["os links de revisão", "0009"]
+        : /exportar_os_meus_dados|apagar_a_minha_conta|porque_nao_apagar/.test(m) ? ["os teus dados", "0008"]
         : /registar_simulador|registar_missao|treino_do_aluno/.test(m) ? ["o simulador e as missões", "0007"]
         : /pedidos_de_correcao|corrigir|revisoes_por_confirmar|revisao_importada|revisoes_importadas/.test(m) ? ["as correções", "0006"]
         : /criar_escola|escolas_da_plataforma|convid|convite|equipa_da_escola|desativar_membro|codigo|entrar_na_escola|sair_da_escola|partilhar_historico|alunos_da_escola|ficha_aluno|atribuir_instrutor|consultas_ao_meu/.test(m) ? ["as escolas", "0005"]
@@ -30,6 +31,19 @@
     }
     if (/já não está em revisão|corrigido|escreveu|Decisão inválida|não encontrada|não está disponível|Resposta inválida/i.test(m)) return m;
     return m || "Ocorreu um erro. Tenta de novo.";
+  }
+
+  const LINK_INVALIDO = "Este link de revisão já não é válido. Pede um novo à CartaX.";
+
+  // Cliente mínimo para páginas sem login: só chama funções da base de dados, com a chave publicável.
+  function clienteSemLogin(url, chave) {
+    return { async rpc(nome, args) {
+      try {
+        const r = await fetch(url + "/rest/v1/rpc/" + nome, { method: "POST", headers: { apikey: chave, "Content-Type": "application/json" }, body: JSON.stringify(args || {}) });
+        const corpo = await r.text(); const j = corpo ? JSON.parse(corpo) : null;
+        return r.ok ? { data: j, error: null } : { data: null, error: j || { message: "Erro " + r.status } };
+      } catch (e) { return { data: null, error: { message: "Não foi possível ligar ao servidor. Verifica a ligação à internet e tenta outra vez." } }; }
+    } };
   }
 
   function criar({ url, chave, cliente } = {}) {
@@ -240,6 +254,27 @@
       },
       descartarRevisaoImportada: (importada) => feito("descartar_revisao_importada", { importada }),
 
+      // ---------- Links de revisão e resumo das revisões (funções da migração 0009) ----------
+      async criarLinkRevisao({ revisor, escola, perguntas, dias = 30 }) {
+        const r = await chamar("criar_link_revisao", { revisor, escola: escola || null, perguntas: perguntas && perguntas.length ? perguntas : null, dias });
+        return r.erro ? r : { ok: true, token: r.data };
+      },
+      linksDeRevisao: () => lista("links_de_revisao", {}, "links"),
+      anularLinkRevisao: (link) => feito("anular_link_revisao", { link }),
+      todasAsRevisoes: () => lista("todas_as_revisoes", {}, "revisoes"),
+      async resumoDaRevisao() {
+        const r = await chamar("resumo_da_revisao", {});
+        return r.erro ? r : { ok: true, resumo: r.data };
+      },
+      // Sem login: o que a ficha (cenas/ficha.html) usa quando se abre por um link de revisão.
+      async perguntasDoLink(token) {
+        const r = await chamar("perguntas_do_link", { token });
+        if (r.erro) return r;
+        if (!r.data || r.data.estado !== "valido") return { erro: LINK_INVALIDO, invalido: true };
+        return { ok: true, ...r.data };
+      },
+      reverPorLink: (token, versao, decisao, comentario) => feito("rever_por_link", { token, versao, decisao, comentario: comentario || null }),
+
       // ---------- Escolas, convites e painel (funções da migração 0005) ----------
       escolasDaPlataforma: () => lista("escolas_da_plataforma", {}, "escolas"),
       async criarEscola({ nome, nipc, emailAdmin }) {
@@ -296,7 +331,7 @@
     };
   }
 
-  const api = { criar, traduzir };
+  const api = { criar, traduzir, clienteSemLogin };
   raiz.CartaXDadosSupabase = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

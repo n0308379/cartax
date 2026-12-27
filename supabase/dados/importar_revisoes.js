@@ -1,4 +1,5 @@
-// Converte as revisões feitas na ficha (folha «CartaX – revisão de perguntas (Respostas)",
+// Só para as revisões antigas: até 27/12/2026 a ficha enviava-as para uma folha do Google. Desde a 0009
+// a ficha grava na base de dados. Converte as revisões antigas (folha «CartaX – revisão de perguntas (Respostas)",
 // descarregada como CSV) em SQL para correr no SQL Editor do Supabase (migração 0006).
 // Cada revisão entra como «por confirmar»; quem a fez confirma-a com login na app.
 // Pode correr-se de novo com a folha toda: as revisões que já entraram ficam como estão.
@@ -19,7 +20,7 @@ const txt = (s) => {
   return TAG + t + TAG;
 };
 
-// A «versão do texto» da ficha (cenas/ficha.html, função versao).
+// A «versão do texto» que a ficha antiga enviava com cada revisão.
 function versaoDoTexto(q, ex) {
   const t = JSON.stringify([q.enunciado, q.opcoes, ex.explicacao, ex.artigo, ex.erradas, ex.exemplo]);
   let h = 5381;

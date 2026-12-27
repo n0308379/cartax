@@ -84,6 +84,7 @@
   .rev-bt.ok[aria-pressed="true"]{background:var(--ok);color:#fff}
   .rev-bt.warn[aria-pressed="true"]{background:#C9952B;color:#fff}
   .rev-env{margin-top:14px;width:100%;font:inherit;font-weight:700;font-size:18px;padding:12px;border:none;border-radius:10px;background:var(--blue);color:#fff;cursor:pointer}
+  a.rev-env{display:block;text-align:center;text-decoration:none;margin-top:0}
   .rev-env:disabled{background:#B9C3D3;cursor:default}
   .rev-msg{margin:10px 0 0;font-weight:700}
   .rev-msg:empty{display:none}
@@ -101,7 +102,7 @@
 <body>
 <header class="top">
   <div class="top-in">
-    <a class="logo" href="ficha.html"><span>Carta</span>X<small>Revisão de perguntas</small></a>
+    <a class="logo" id="logo" href="ficha.html"><span>Carta</span>X<small>Revisão de perguntas</small></a>
     <div class="nav" id="nav" hidden>
       <button id="prev" aria-label="Pergunta anterior">‹</button>
       <select id="sel" aria-label="Escolher pergunta"></select>
@@ -116,15 +117,30 @@
 <script src="banco.js"></script>
 <script src="perguntas_sem_cena.js"></script>
 <script src="explicacoes.js"></script>
-<script src="revisao-config.js"></script>
+<script src="../app/config.js"></script>
+<script src="../app/dados-supabase.js"></script>
+<script src="revisao-ligacao.js"></script>
 <script>
 (function () {
-  var C = window.CartaXCenas, B = window.CartaXBanco, E = window.CartaXExplicacoes || {};
+  var C = window.CartaXCenas, B = window.CartaXBanco, X = window.CartaXExplicacoes || {}, R = window.CartaXRevisao;
   var num = function (id) { return id.split(".").map(Number); };
-  var L = (Array.isArray(B) ? B : (B.perguntas || [])).concat(window.CartaXSemCena || []).sort(function (a, b) {
-    var x = num(a.id), y = num(b.id); return x[0] - y[0] || x[1] - y[1];
-  });
-  var comCena = L.filter(function (q) { return q.cena; }).length;
+  // As perguntas a mostrar: as do site ou, com um link de revisão, as da base de dados.
+  var L = [], revisor = null;
+  function doSite() {
+    return (Array.isArray(B) ? B : (B.perguntas || [])).concat(window.CartaXSemCena || []).map(function (q) {
+      var e = X[q.id] || {}, k = 0;
+      return { id: q.id, tema: q.tema, enunciado: q.enunciado, cena: q.cena, imagem: q.imagem, regra: e.explicacao, artigo: e.artigo, exemplo: e.exemplo,
+        opcoes: q.opcoes.map(function (o) { return { texto: o[0], certa: !!o[1], ajuda: o[1] ? null : (e.erradas || {})[++k] }; }) };
+    }).sort(function (a, b) { var x = num(a.id), y = num(b.id); return x[0] - y[0] || x[1] - y[1]; });
+  }
+  function daBase(ps) {
+    return ps.map(function (p) {
+      var c = p.cena || {};
+      return { id: p.codigo, versao: p.versao, numero: p.numero, aberta: p.aberta, minha: p.minha, tema: p.tema, enunciado: p.enunciado,
+        cena: c.tipo === "ilustracao" ? c.descricao : null, imagem: c.tipo === "fotografia" ? c.prompt || "" : "Sem cena", regra: p.regra, artigo: p.artigo, exemplo: p.exemplo,
+        opcoes: p.opcoes.map(function (o) { return { texto: o.texto, certa: o.correta, ajuda: o.explicacao }; }) };
+    });
+  }
   var AMB = { dia: "Dia", fim_tarde: "Fim de tarde", nublado: "Nublado", piso_molhado: "Piso molhado" };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
@@ -142,116 +158,105 @@
   }
   function ids(svg, n) { return svg.replace(/brilhoAzul/g, "brilhoAzul" + n); }
 
-  /* ---------- Revisão: aprovar ou pedir correção ---------- */
-  var CFG = window.CartaXRevisao || { acao: "", campos: {} };
-  var ligado = !!(CFG.acao && CFG.campos && CFG.campos.pergunta && CFG.campos.decisao);
-  function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function ler(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function versao(q, ex) {
-    var t = JSON.stringify([q.enunciado, q.opcoes, ex.explicacao, ex.artigo, ex.erradas, ex.exemplo]), h = 5381;
-    for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
-    return ("000000" + h.toString(16)).slice(-6);
-  }
+  /* ---------- Revisão: aprovar ou pedir correção (grava na base de dados) ---------- */
+  var EMAIL = '<a href="mailto:skyxlee.eunice.lee@gmail.com">skyxlee.eunice.lee@gmail.com</a>';
   function quando(iso) {
     var d = new Date(iso), z = function (n) { return (n < 10 ? "0" : "") + n; };
     return z(d.getDate()) + "/" + z(d.getMonth() + 1) + " às " + z(d.getHours()) + ":" + z(d.getMinutes());
   }
-  function estadoAnterior(q, ex) {
-    var r = ler("cartax.revisoes", {})[q.id];
-    if (!r) return "";
-    var mudou = r.versao !== versao(q, ex);
-    return '<p class="rev-antes ' + (r.decisao === "Aprovada" ? "ok" : "warn") + '">' + (r.decisao === "Aprovada" ? "✓ Aprovaste" : "✎ Pediste correção") + ' a ' + esc(quando(r.data)) + '.' + (mudou ? ' <b>O texto mudou desde então: revê outra vez.</b>' : ' Se enviares outra revisão, fica a mais recente.') + '</p>';
-  }
-  function painelRevisao(q, ex) {
-    return '<section class="card rev" id="rev"><h2>A tua revisão</h2>' + estadoAnterior(q, ex) +
-      '<label class="rev-l" for="rev-nome">O teu nome</label><input id="rev-nome" class="rev-in" autocomplete="name" placeholder="Ex.: Ana Silva">' +
-      '<div class="rev-bts" role="group" aria-label="Decisão"><button type="button" class="rev-bt ok" data-d="Aprovada" aria-pressed="false">✓ Aprovar</button><button type="button" class="rev-bt warn" data-d="Corrigir" aria-pressed="false">✎ Pedir correção</button></div>' +
-      '<label class="rev-l" for="rev-com">Comentário <span id="rev-obr">(opcional)</span></label><textarea id="rev-com" class="rev-in" rows="3" placeholder="O que está mal e como deve ficar."></textarea>' +
-      '<button type="button" id="rev-env" class="rev-env" disabled>Enviar revisão</button><p class="rev-msg" id="rev-msg" role="status"></p>' +
-      '<p class="cap">' + (ligado ? 'A revisão fica registada na folha da CartaX, com o teu nome, a data e a versão do texto.' : 'Modo de demonstração: a folha ainda não está ligada, por isso a revisão fica guardada só neste aparelho.') + ' Versão do texto: <code>' + versao(q, ex) + '</code></p></section>';
-  }
-  function ligarRevisao(q, ex) {
-    var nome = $("rev-nome"), com = $("rev-com"), env = $("rev-env"), msg = $("rev-msg"), dec = "";
-    nome.value = ler("cartax.revisor", "");
-    function pronto() {
-      var precisa = dec === "Corrigir";
-      $("rev-obr").textContent = precisa ? "(obrigatório)" : "(opcional)";
-      env.disabled = !(nome.value.trim() && dec && (!precisa || com.value.trim()));
+  var feitas = function () { return L.filter(function (q) { return q.minha || !q.aberta; }).length; };
+  function painelRevisao(q) {
+    if (!revisor) {
+      return '<section class="card rev" id="rev"><h2>Rever esta pergunta</h2><p style="margin:0 0 14px">Para aprovar ou pedir correção, entra na CartaX com a tua conta de instrutor.</p>' +
+        '<a class="rev-env" href="' + esc(R.naApp(q.id)) + '">Entrar e rever</a>' +
+        '<p class="cap">Ainda não tens conta? Escreve para ' + EMAIL + ' e enviamos-te um link pessoal, para reveres sem criar conta.</p></section>';
     }
-    Array.prototype.forEach.call(document.querySelectorAll(".rev-bt"), function (b) {
+    if (!q.aberta) return '<section class="card rev" id="rev"><h2>A tua revisão</h2><p style="margin:0">Esta pergunta já está aprovada e publicada. Não precisas de fazer nada.</p></section>';
+    var m = q.minha, antes = m ? '<p class="rev-antes ' + (m.decisao === "aprovada" ? "ok" : "warn") + '">' + (m.decisao === "aprovada" ? "✓ Aprovaste" : "✎ Pediste correção") + ' a ' + esc(quando(m.em)) +
+      (m.comentario ? ': «' + esc(m.comentario) + '»' : '') + '. Se enviares outra, substitui esta.</p>' : '';
+    return '<section class="card rev" id="rev"><h2>A tua revisão</h2>' + antes +
+      '<div class="rev-bts" role="group" aria-label="Decisão"><button type="button" class="rev-bt ok" data-d="aprovada" aria-pressed="false">✓ Aprovar</button><button type="button" class="rev-bt warn" data-d="alteracao" aria-pressed="false">✎ Pedir correção</button></div>' +
+      '<label class="rev-l" for="rev-com">Comentário <span id="rev-obr">(opcional)</span></label><textarea id="rev-com" class="rev-in" rows="3" maxlength="2000" placeholder="O que está mal e como deve ficar."></textarea>' +
+      '<button type="button" id="rev-env" class="rev-env" disabled>Enviar revisão</button><p class="rev-msg" id="rev-msg" role="status"></p>' +
+      '<p class="cap">Estás a rever como <b>' + esc(revisor.nome) + '</b>' + (revisor.escola ? ' (' + esc(revisor.escola) + ')' : '') + '. A revisão fica guardada na CartaX, com o teu nome e a data.</p></section>';
+  }
+  function ligarRevisao(q) {
+    var com = $("rev-com"), env = $("rev-env"), msg = $("rev-msg"), dec = "";
+    if (!com) return;
+    var bts = Array.prototype.slice.call(document.querySelectorAll(".rev-bt"));
+    function pronto() {
+      var precisa = dec === "alteracao";
+      $("rev-obr").textContent = precisa ? "(obrigatório)" : "(opcional)";
+      env.disabled = !(dec && (!precisa || com.value.trim()));
+    }
+    bts.forEach(function (b) {
       b.onclick = function () {
         dec = b.getAttribute("data-d");
-        Array.prototype.forEach.call(document.querySelectorAll(".rev-bt"), function (o) { o.setAttribute("aria-pressed", String(o === b)); });
-        if (dec === "Corrigir") com.focus();
+        bts.forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+        if (dec === "alteracao") com.focus();
         pronto();
       };
     });
-    nome.oninput = pronto; com.oninput = pronto;
+    com.oninput = pronto;
     env.onclick = function () {
-      var agora = new Date().toISOString(), v = versao(q, ex);
-      var reg = { decisao: dec, data: agora, versao: v };
-      function feito() {
-        var todas = ler("cartax.revisoes", {}); todas[q.id] = reg; guardar("cartax.revisoes", todas);
-        guardar("cartax.revisor", nome.value.trim());
+      var texto = com.value.trim(), escolha = dec;
+      env.disabled = true; msg.className = "rev-msg"; msg.textContent = "A guardar…";
+      R.rever(q.versao, escolha, texto).catch(function () { return { erro: "Não foi possível guardar. Verifica a ligação à internet e tenta outra vez." }; }).then(function (r) {
+        if (r.erro) { msg.className = "rev-msg warn"; msg.textContent = r.erro; env.disabled = false; return; }
+        q.minha = { decisao: escolha, comentario: texto || null, em: new Date().toISOString() };
+        com.value = ""; dec = "";
+        bts.forEach(function (o) { o.setAttribute("aria-pressed", "false"); });
+        $("rev-obr").textContent = "(opcional)";
+        var i = L.indexOf(q), falta = L.slice(i + 1).concat(L.slice(0, i)).filter(function (x) { return x.aberta && !x.minha; })[0];
         msg.className = "rev-msg ok";
-        msg.textContent = (dec === "Aprovada" ? "Aprovação enviada" : "Pedido de correção enviado") + " a " + quando(agora) + ". Obrigado!";
-        env.disabled = true; com.value = "";
-        var i = L.findIndex(function (x) { return x.id === q.id; });
-        if (i < L.length - 1) { msg.innerHTML += ' <a href="?q=' + encodeURIComponent(L[i + 1].id) + '">Pergunta seguinte →</a>'; }
-      }
-      if (!ligado) { feito(); return; }
-      env.disabled = true; msg.className = "rev-msg"; msg.textContent = "A enviar…";
-      var c = CFG.campos, dados = new URLSearchParams();
-      dados.append(c.pergunta, q.id); dados.append(c.decisao, dec);
-      if (c.comentario) dados.append(c.comentario, com.value.trim());
-      if (c.revisor) dados.append(c.revisor, nome.value.trim());
-      if (c.versao) dados.append(c.versao, v);
-      fetch(CFG.acao, { method: "POST", mode: "no-cors", body: dados }).then(feito, function () {
-        msg.className = "rev-msg warn"; msg.textContent = "Não foi possível enviar. Verifica a ligação à internet e tenta outra vez.";
-        env.disabled = false;
+        msg.textContent = (escolha === "aprovada" ? "Aprovação guardada" : "Pedido de correção guardado") + ". " + (falta ? "Feitas: " + feitas() + " de " + L.length + "." : "Está tudo revisto. Obrigado!");
+        if (falta) { var a = document.createElement("a"); a.href = R.endereco(falta.id); a.setAttribute("data-q", falta.id); a.textContent = "Pergunta seguinte →"; msg.appendChild(document.createTextNode(" ")); msg.appendChild(a); }
       });
     };
   }
 
   function lista() {
     $("nav").hidden = true;
-    var temas = [], revs = ler("cartax.revisoes", {});
-    var feitas = L.filter(function (q) { return revs[q.id]; }).length;
+    document.title = "CartaX · Revisão de perguntas";
+    var temas = [], comCena = L.filter(function (q) { return q.cena; }).length;
     L.forEach(function (q) { var t = temas.find(function (x) { return x.nome === q.tema; }); if (!t) temas.push(t = { nome: q.tema, qs: [] }); t.qs.push(q); });
-    var h = '<div><p class="eyebrow">Banco de perguntas v0.1</p><h1>Perguntas para rever</h1><p class="muted">' + L.length + ' perguntas: ' + comCena + ' com cena desenhada e ' + (L.length - comCena) + ' sem cena. Escolhe uma para ver a pergunta, as respostas com as ajudas do tutor, a explicação e a imagem.</p></div><div class="lista">';
+    var h = revisor
+      ? '<div><p class="eyebrow">Revisão de ' + esc(revisor.nome) + (revisor.escola ? ' · ' + esc(revisor.escola) : '') + '</p><h1>' + (L.length === 1 ? 'Uma pergunta para rever' : L.length + ' perguntas para rever') + '</h1><p class="muted">Abre cada pergunta, confirma o texto, as respostas, a explicação e a imagem, e escolhe Aprovar ou Pedir correção. Fica tudo guardado: podes parar e voltar a este link até ' + esc(new Date(revisor.ate).toLocaleDateString("pt-PT")) + '.</p>' +
+        '<p class="rev-antes ok" style="margin:0">' + (feitas() === L.length ? 'Está tudo revisto. Obrigado!' : 'Feitas: ' + feitas() + ' de ' + L.length + '.') + '</p></div>'
+      : '<div><p class="eyebrow">Banco de perguntas v0.1</p><h1>Perguntas para rever</h1><p class="muted">' + L.length + ' perguntas: ' + comCena + ' com cena desenhada e ' + (L.length - comCena) + ' sem cena. Escolhe uma para ver a pergunta, as respostas com as ajudas do tutor, a explicação e a imagem.</p></div>';
+    h += '<div class="lista">';
     temas.forEach(function (t) {
       h += '<section><h2>' + esc(t.nome) + '</h2><div class="items">';
       t.qs.forEach(function (q) {
-        var r = revs[q.id], est = '';
-        if (r) est = ' <em class="estado ' + (r.decisao === "Aprovada" ? 'ok">✓ aprovada' : 'warn">✎ correção pedida') + '</em>';
-        h += '<a href="?q=' + encodeURIComponent(q.id) + '"><b>' + esc(q.id) + '</b><span>' + esc(q.enunciado) + (q.cena ? '' : ' <em class="tag">' + (/^sem cena/i.test(q.imagem || "") ? 'sem imagem' : 'fotografia por fazer') + '</em>') + est + '</span></a>';
+        var est = '';
+        if (revisor && !q.aberta) est = ' <em class="estado ok">✓ publicada</em>';
+        else if (q.minha) est = ' <em class="estado ' + (q.minha.decisao === "aprovada" ? 'ok">✓ aprovada' : 'warn">✎ correção pedida') + '</em>';
+        h += '<a href="' + esc(R.endereco(q.id)) + '" data-q="' + esc(q.id) + '"><b>' + esc(q.id) + '</b><span>' + esc(q.enunciado) + (q.cena ? '' : ' <em class="tag">' + (/^sem cena/i.test(q.imagem || "") ? 'sem imagem' : 'fotografia por fazer') + '</em>') + est + '</span></a>';
       });
       h += '</div></section>';
     });
-    if (feitas) h = h.replace('<div class="lista">', '<p class="rev-antes ok" style="margin:0">Revistas neste aparelho: ' + feitas + ' de ' + L.length + '.</p><div class="lista">');
     $("main").innerHTML = h + '</div>';
   }
 
   function ficha(i) {
-    var q = L[i], ex = E[q.id] || {}, sel = 1;
+    var q = L[i], sel = 1;
     $("nav").hidden = false; $("sel").value = q.id;
     $("prev").disabled = i === 0; $("next").disabled = i === L.length - 1;
     document.title = "CartaX · Pergunta " + q.id;
 
-    var art = ex.artigo || "A confirmar";
+    var art = q.artigo || "A confirmar";
     var artPill = /confirmar/i.test(art) ? '<span class="pill warn">A confirmar pelo instrutor</span>' : (/boa prática/i.test(art) ? '<span class="pill info">Boa prática</span>' : '');
 
     var h = '<div><p class="eyebrow">Pergunta ' + esc(q.id) + ' · ' + esc(q.tema) + '</p><h1>' + esc(q.enunciado) + '</h1></div>';
-    var erradas = ex.erradas || {};
     h += '<section class="card"><h2>Respostas e ajudas do tutor</h2><p class="cap" style="margin:-4px 0 12px">Por baixo de cada resposta errada está o que a app mostra a quem a escolher. Versão para escolas, com os termos do Código da Estrada.</p><ul class="opts">';
     q.opcoes.forEach(function (o, k) {
-      var ajuda = o[1] ? '' : '<div class="ajuda"><b>Se o aluno escolher esta</b>' + esc(erradas[k] || "Por escrever.") + '</div>';
-      h += '<li class="' + (o[1] ? "certa" : "") + '"><span class="letra">' + "ABCDE"[k] + '</span><div class="txt">' + esc(o[0]) + ajuda + '</div>' + (o[1] ? '<span class="pill ok">✓ Resposta certa</span>' : '') + '</li>';
+      var ajuda = o.certa ? '' : '<div class="ajuda"><b>Se o aluno escolher esta</b>' + esc(o.ajuda || "Por escrever.") + '</div>';
+      h += '<li class="' + (o.certa ? "certa" : "") + '"><span class="letra">' + "ABCDE"[k] + '</span><div class="txt">' + esc(o.texto) + ajuda + '</div>' + (o.certa ? '<span class="pill ok">✓ Resposta certa</span>' : '') + '</li>';
     });
     h += '</ul></section>';
-    h += '<div class="grid2"><section class="card"><h2>Explicação</h2><p style="margin:0">' + esc(ex.explicacao || "Por escrever.") + '</p></section>';
+    h += '<div class="grid2"><section class="card"><h2>Explicação</h2><p style="margin:0">' + esc(q.regra || "Por escrever.") + '</p></section>';
     h += '<section class="card"><h2>Base legal</h2><p style="margin:0 0 8px">' + esc(art) + '</p>' + artPill + '</section></div>';
-    h += '<section class="card exemplo"><h2>Exemplo</h2><span class="btn-fake">Dá-me um exemplo</span><p style="margin:0">' + esc(ex.exemplo || "Por escrever.") + '</p><p class="cap">Aparece quando o aluno, depois de errar, carrega neste botão.</p></section>';
+    h += '<section class="card exemplo"><h2>Exemplo</h2><span class="btn-fake">Dá-me um exemplo</span><p style="margin:0">' + esc(q.exemplo || "Por escrever.") + '</p><p class="cap">Aparece quando o aluno, depois de errar, carrega neste botão.</p></section>';
 
     if (!q.cena) {
       var semImg = /^sem cena/i.test(q.imagem || "");
@@ -259,9 +264,9 @@
         ? '<p style="margin:0">Sem imagem: é uma pergunta de conhecimento.</p>'
         : '<p style="margin:0 0 8px"><span class="pill warn">Fotografia por fazer</span></p><p style="margin:0"><b>Previsto:</b> ' + esc((q.imagem || "").replace(/^Fotografia IA\s*·\s*/i, "")) + '</p><p class="cap">A fotografia é revista à parte, quando estiver feita.</p>') + '</section>';
       h += '<section class="card todo"><h2>O que o instrutor confirma</h2><ol class="check"><li>A pergunta está clara e correta.</li><li>Só uma resposta está certa, e é a assinalada.</li><li>A explicação, a ajuda de cada resposta errada e o exemplo estão certos e usam os termos do Código.</li><li>O artigo é o certo (ou indica-o, se estiver «a confirmar»).</li>' + (semImg ? '' : '<li>A fotografia prevista mostra a situação da pergunta.</li>') + '</ol><p class="muted" style="margin:12px 0 0">Depois de ver tudo, aprova ou pede correção logo abaixo.</p></section>';
-    h += painelRevisao(q, ex);
+    h += painelRevisao(q);
       $("main").innerHTML = h;
-      ligarRevisao(q, ex);
+      ligarRevisao(q);
       return;
     }
 
@@ -274,9 +279,9 @@
     h += '<h2 style="font-size:19px;margin-top:18px">As 20 variantes que o aluno pode ver</h2><p class="cap" style="margin:-6px 0 10px">' + (v.variacoes ? 'Nesta pergunta muda também a posição ou o sentido dos outros veículos, só dentro do que a regra permite: a resposta certa é a mesma em todas.' : 'Mudam as cores, a hora do dia e o piso. A estrada e a regra são sempre as mesmas.') + '</p><div class="thumbs" id="thumbs"></div></section>';
 
     h += '<section class="card todo"><h2>O que o instrutor confirma</h2><ol class="check"><li>A pergunta está clara e correta.</li><li>Só uma resposta está certa, e é a assinalada.</li><li>A explicação, a ajuda de cada resposta errada e o exemplo estão certos e usam os termos do Código.</li><li>O artigo é o certo (ou indica-o, se estiver «a confirmar»).</li><li>As cenas mostram a situação e tudo o que tem de aparecer.</li></ol><p class="muted" style="margin:12px 0 0">Depois de ver tudo, aprova ou pede correção logo abaixo.</p></section>';
-    h += painelRevisao(q, ex);
+    h += painelRevisao(q);
     $("main").innerHTML = h;
-    ligarRevisao(q, ex);
+    ligarRevisao(q);
 
     function mostrar(s) {
       sel = s;
@@ -305,14 +310,38 @@
     window.scrollTo(0, 0);
     if (i < 0) lista(); else ficha(i);
   }
-  function ir(i) { history.pushState(null, "", "?q=" + encodeURIComponent(L[i].id)); abrir(); }
+  function ir(i) { history.pushState(null, "", R.endereco(L[i].id)); abrir(); }
 
-  $("sel").innerHTML = L.map(function (q) { return '<option value="' + esc(q.id) + '">' + esc(q.id + " · " + q.enunciado.slice(0, 48) + (q.enunciado.length > 48 ? "…" : "")) + '</option>'; }).join("");
+  function preencherNav() {
+    $("sel").innerHTML = L.map(function (q) { return '<option value="' + esc(q.id) + '">' + esc(q.id + " · " + q.enunciado.slice(0, 48) + (q.enunciado.length > 48 ? "…" : "")) + '</option>'; }).join("");
+  }
   $("sel").onchange = function () { ir(L.findIndex(function (q) { return q.id === $("sel").value; })); };
   $("prev").onclick = function () { var i = L.findIndex(function (q) { return q.id === $("sel").value; }); if (i > 0) ir(i - 1); };
   $("next").onclick = function () { var i = L.findIndex(function (q) { return q.id === $("sel").value; }); if (i < L.length - 1) ir(i + 1); };
   window.addEventListener("popstate", abrir);
-  abrir();
+  // As ligações entre perguntas não recarregam a página.
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[data-q]");
+    if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault(); ir(L.findIndex(function (q) { return q.id === a.getAttribute("data-q"); }));
+  });
+  $("logo").onclick = function (ev) { if (ev.ctrlKey || ev.metaKey || ev.shiftKey || !L.length) return; ev.preventDefault(); history.pushState(null, "", R.endereco(null)); abrir(); };
+
+  function arrancar() {
+    if (!R.temLink()) { L = doSite(); preencherNav(); abrir(); return; }
+    $("main").innerHTML = '<p class="muted" role="status">A carregar as tuas perguntas…</p>';
+    R.abrir().catch(function () { return { erro: "Não foi possível carregar as perguntas. Verifica a ligação à internet e tenta outra vez." }; }).then(function (r) {
+      if (r.erro) {
+        $("main").innerHTML = '<section class="card"><h1 style="margin:0 0 8px">' + (r.invalido ? 'Este link já não funciona' : 'Não abriu') + '</h1><p style="margin:0 0 14px">' + esc(r.erro) + '</p>' +
+          (r.invalido ? '<p style="margin:0">Escreve para ' + EMAIL + '. O que já reviste ficou guardado.</p>' : '<button type="button" class="rev-env" id="outra-vez">Tentar outra vez</button>') + '</section>';
+        if ($("outra-vez")) $("outra-vez").onclick = arrancar;
+        return;
+      }
+      revisor = { nome: r.revisor, escola: r.escola, ate: r.expira_em };
+      L = daBase(r.perguntas); preencherNav(); abrir();
+    });
+  }
+  arrancar();
 })();
 </script>
 </body>

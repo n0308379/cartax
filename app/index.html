@@ -84,7 +84,7 @@ h3{font-family:var(--display);font-weight:700;font-size:19px;margin:0}
 .item:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .item .cod{font-family:var(--display);font-weight:700;font-size:18px;color:var(--sign-hi);grid-row:span 2}
 .item .enun{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.item .chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:12.5px;border-radius:6px;padding:1px 7px;background:var(--asphalt-3);color:var(--paint)}
 .chip.ok{background:var(--ok);color:#0d2416}
 .chip.pub{background:var(--sign);color:#fff}
@@ -699,7 +699,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     ficha.opcoes.forEach((o, i) => {
       const li = document.createElement("li"); if (o.correta) li.className = "certa";
       const t = document.createElement("div");
-      const l = document.createElement("span"); l.className = "letra"; l.textContent = "ABC"[i] + ")";
+      const l = document.createElement("span"); l.className = "letra"; l.textContent = "ABCD"[i] + ")";
       t.append(l, document.createTextNode(o.texto));
       if (o.correta) { const c = document.createElement("span"); c.className = "chip ok"; c.style.marginLeft = "8px"; c.textContent = "Certa"; t.appendChild(c); }
       li.appendChild(t);
@@ -735,6 +735,13 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     for (const f of app.naFichaRevisao) f(ficha);
   }
   app.recarregarFicha = () => abrirFicha(atualIdx);
+  // Abre a ficha de uma pergunta pelo código (link da ficha pública). Falso se a conta não pode rever.
+  app.abrirFichaDe = async (codigo) => {
+    if (!(await carregarLista()) || !lista.length) return false;
+    const i = lista.findIndex((q) => q.codigo === codigo);
+    if (i < 0) { pintarLista(); mostrar("revisao-lista"); } else await abrirFicha(i);
+    return true;
+  };
 
   document.querySelectorAll("[data-decisao]").forEach((b) => b.addEventListener("click", () => {
     decisao = b.dataset.decisao;
@@ -868,7 +875,7 @@ textarea:focus-visible{outline:none;border-color:var(--sign-hi)}
     baralhar(q.opcoes).forEach((o, i) => {
       const b = document.createElement("button");
       b.type = "button"; b.dataset.opcao = o.id;
-      const l = document.createElement("span"); l.className = "letra"; l.textContent = "ABC"[i] || String(i + 1);
+      const l = document.createElement("span"); l.className = "letra"; l.textContent = "ABCD"[i] || String(i + 1);
       const t = document.createElement("span"); t.textContent = o.texto;
       b.append(l, t);
       b.addEventListener("click", () => escolher(b));

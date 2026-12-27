@@ -8,15 +8,17 @@ A app nova, em construção. O protótipo da raiz do site continua igual até a 
 **Feito a 24/12/2026, tudo o que não depende de uma escola assinar:**
 - **Escolas e convites (0005):** a CartaX cria a escola e envia o link ao primeiro administrador; o administrador convida a equipa por link; a equipa cria códigos para os alunos; o aluno entra na escola com o código e escolhe se partilha o que fez antes.
 - **Painel essencial (0005):** lista de alunos com o progresso e ficha de cada aluno (temas, perguntas para rever, sessões, simulador e missões); instrutor responsável por aluno; cada consulta da ficha fica registada e o aluno vê quem a fez.
-- **Correções (0006):** a CartaX escreve a versão nova de uma pergunta com pedido de correção, que volta à revisão; as revisões feitas na ficha sem login importam-se da folha e cada instrutor confirma as suas com login.
+- **Correções (0006):** a CartaX escreve a versão nova de uma pergunta com pedido de correção, que volta à revisão.
 - **Simulador e missões na conta (0007):** com a sessão iniciada, o protótipo guarda cada resultado na conta e a escola vê-o na ficha.
 - **Os meus dados (0008):** descarregar tudo o que a CartaX guarda sobre a pessoa e apagar a conta.
+
+**Feito a 27/12/2026: a revisão toda na base de dados (0009).** A ficha sem login deixa de enviar para o Google: abre-se com um link pessoal que a CartaX cria e grava na base de dados, por confirmar. A CartaX vê todas as revisões num ecrã, com exportação em CSV.
 
 | Ficheiro | O que faz |
 |---|---|
 | `index.html` | Ecrãs: criar conta, entrar, recuperar a password, completar o perfil, verificação em dois passos, início, percurso, prática, fim da ronda, revisão e conta. Expõe ganchos (`window.CartaXApp`) para os módulos abaixo. |
 | `escola.js` | Ecrãs da escola: entrar com o código, aceitar o convite da equipa, códigos para alunos, equipa, lista e ficha dos alunos, escolas da plataforma; na conta, a escola do aluno, quem viu o progresso e os meus dados. |
-| `conteudo.js` | Correções das perguntas (versão nova) e as revisões da ficha por confirmar. |
+| `conteudo.js` | Todas as revisões, os links pessoais para rever sem conta e as correções das perguntas (versão nova). |
 | `ligacao-conta.js` | Carregado pelo protótipo da raiz: guarda na conta os resultados do simulador e das missões. |
 | `dados.js` | Escolhe o modo e tem as regras comuns: validação do registo, quando pedir o segundo fator, versão grátis ou para escolas. |
 | `dados-local.js` | Modo local: contas e progresso guardados só neste browser, para desenvolver sem servidor. Tem atalhos para simular um instrutor, um aluno associado a uma escola ou a revisão feita (publicar as 200 perguntas). |
@@ -35,7 +37,7 @@ A app nova, em construção. O protótipo da raiz do site continua igual até a 
 ## Testes
 
 ```
-node app/testes/dados.test.js          # 118 testes: TOTP, regras, contas, revisão, percurso, escolas, correções e dados, nos dois modos
+node app/testes/dados.test.js          # 130 testes: TOTP, regras, contas, revisão, percurso, escolas, correções, dados e links de revisão, nos dois modos
 node supabase/tests/contas.test.js     # 30 testes das regras de acesso (precisa de @electric-sql/pglite@0.3.8)
 node supabase/tests/rls.test.js        # 17 testes
 node supabase/tests/revisao.test.js    # 27 testes: carregamento das 200 perguntas e revisão
@@ -44,6 +46,7 @@ node supabase/tests/escolas.test.js    # 55 testes: criar escolas, convites, có
 node supabase/tests/correcoes.test.js  # 32 testes: versões novas e revisões importadas da folha
 node supabase/tests/treino.test.js     # 15 testes: simulador e missões na conta
 node supabase/tests/conta.test.js      # 10 testes: exportar os dados e apagar a conta
+node supabase/tests/links.test.js      # 38 testes: links pessoais de revisão e todas as revisões
 ```
 
 ## Ligar ao Supabase (feito a 28/11 para o cartax-dev)
@@ -57,14 +60,19 @@ node supabase/tests/conta.test.js      # 10 testes: exportar os dados e apagar a
 7. Para testar instrutores e alunos de escola antes do backoffice: `supabase/dev/escola_de_teste.sql` (só no cartax-dev).
 8. Revisão (passo 2): correr `supabase/migrations/0003_revisao.sql` e depois as 4 partes `supabase/dados/perguntas_base_1.sql` a `_4.sql` (as 200 perguntas, em revisão). As partes podem correr-se de novo sem duplicar. Quando as perguntas mudarem no site, gerar de novo com `node supabase/dados/gerar_perguntas.js`.
 9. Percurso (passo 3): correr `supabase/migrations/0004_percurso.sql`. O percurso só mostra perguntas publicadas: no cartax-dev, aprova algumas na revisão com a conta de instrutora (com a licença confirmada) para as ver no percurso com uma conta de aluno.
-10. Escolas, correções, treino e dados: correr, pela ordem, `0005_escolas.sql`, `0006_correcoes.sql`, `0007_treino.sql` e `0008_conta.sql`.
+10. Escolas, correções, treino e dados: correr, pela ordem, `0005_escolas.sql`, `0006_correcoes.sql`, `0007_treino.sql`, `0008_conta.sql` e `0009_links_de_revisao.sql`.
 11. Tornar a tua conta administradora da plataforma (uma vez, no SQL Editor; trocar o email):
     `update profiles set papel_plataforma = 'admin' where id = (select id from auth.users where email = 'O_TEU_EMAIL');`
-    Ao entrar, a app pede a verificação em dois passos e mostra «Plataforma CartaX» com Escolas e Correções.
-12. Revisões feitas na ficha: na folha, Ficheiro → Transferir → CSV; depois `node supabase/dados/importar_revisoes.js revisoes.csv > supabase/dados/revisoes_importadas.sql` e correr esse ficheiro no SQL Editor. Pode repetir-se com a folha toda: as que já entraram ficam de fora. (Não pôr o CSV nem o SQL gerado no repositório: têm nomes de pessoas.)
+    Ao entrar, a app pede a verificação em dois passos e mostra «Plataforma CartaX» com Escolas, Revisões e Correções.
+12. Só se a folha antiga do Google tiver revisões (até 27/12, a ficha enviava-as para lá): na folha, Ficheiro → Transferir → CSV; depois `node supabase/dados/importar_revisoes.js revisoes.csv > supabase/dados/revisoes_importadas.sql` e correr esse ficheiro no SQL Editor. Pode repetir-se com a folha toda: as que já entraram ficam de fora. (Não pôr o CSV nem o SQL gerado no repositório: têm nomes de pessoas.)
 
 ## Regras da revisão
 
+- Todas as revisões ficam na base de dados. Há duas formas de rever:
+  - **Com conta:** na app, com login e segundo fator. É a única que publica.
+  - **Com um link pessoal**, para quem ainda não tem conta: a CartaX cria-o em Revisões, com o nome do instrutor, as perguntas e o prazo (até 180 dias). O link abre `cenas/ficha.html`, que grava cada decisão como «por confirmar». O instrutor confirma-as depois na app, com login. O token só fica guardado como hash e o link pode ser anulado.
+- Sem link, a ficha só mostra as perguntas e manda para a app (`app/?rever=<código>`).
+- A CartaX vê todas as revisões em Revisões, com filtros e exportação em CSV.
 - Revêem os instrutores, revisores e administradores de uma escola parceira **ativa**, com o segundo fator.
 - Pedir correção obriga a comentário e põe a pergunta «a rever».
 - A pergunta só é publicada quando a aprova um instrutor com a licença confirmada e não há pedidos de correção por resolver. As aprovações de quem ainda não tem a licença confirmada ficam registadas, mas não publicam.

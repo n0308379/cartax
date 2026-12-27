@@ -12,6 +12,7 @@ node supabase/tests/escolas.test.js  # criar escolas, convites da equipa, códig
 node supabase/tests/correcoes.test.js # versões novas das perguntas e revisões importadas da folha (32 testes)
 node supabase/tests/treino.test.js   # simulador e missões na conta (15 testes)
 node supabase/tests/conta.test.js    # exportar os meus dados e apagar a conta (10 testes)
+node supabase/tests/links.test.js    # links pessoais de revisão e todas as revisões (38 testes)
 ```
 
 `como(utilizador, sql, parâmetros, aal)` corre uma consulta como esse utilizador; `aal` é `'aal1'` (só a password) ou `'aal2'` (com o segundo fator, o valor por omissão).

@@ -278,6 +278,30 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   const pq12 = (await F.perguntasDoTema("tema-1")).perguntas.find((q) => q.codigo === "1.2");
   t("o aluno pratica a versão nova", pq12.enunciado, "1.2 revista");
 
+  // Links de revisão no modo local (0009)
+  await F.sair(); await F.entrar({ email: "eunice@x.pt", password: "abcdef12" });
+  { const s = await F.sessao(); await F.mfaVerificar(s.fatores[0].id, await F.demo.codigoAtual(s.fatores[0].id)); }
+  t("link com pergunta que não existe é recusado", (await F.criarLinkRevisao({ revisor: "Rui Santos", perguntas: ["99.9"] })).erro, "Não existe a pergunta 99.9.");
+  const lk = (await F.criarLinkRevisao({ revisor: "Rui Santos", escola: "Escola Azul", perguntas: ["3.1", "1.1"], dias: 30 })).token;
+  await F.sair();
+  const pl = await F.perguntasDoLink(lk);
+  t("o link abre sem login, só com as perguntas escolhidas", [pl.revisor, pl.escola, pl.perguntas.map((q) => q.codigo), pl.perguntas[1].opcoes.length], ["Rui Santos", "Escola Azul", ["1.1", "3.1"], 3]);
+  t("pedir correção pelo link obriga a comentário", (await F.reverPorLink(lk, pl.perguntas[0].versao, "alteracao", " ")).erro, "Escreve o que tem de ser corrigido.");
+  await F.reverPorLink(lk, pl.perguntas[0].versao, "aprovada"); await F.reverPorLink(lk, pl.perguntas[0].versao, "alteracao", "Falta o sinal.");
+  await F.reverPorLink(lk, pl.perguntas[1].versao, "aprovada");
+  t("fora do link é recusada", (await F.reverPorLink(lk, "2.1@1", "aprovada")).erro, "Esta pergunta não faz parte do teu link.");
+  await F.entrar({ email: "eunice@x.pt", password: "abcdef12" });
+  { const s = await F.sessao(); await F.mfaVerificar(s.fatores[0].id, await F.demo.codigoAtual(s.fatores[0].id)); }
+  t("a CartaX vê as revisões por link, uma por pergunta", (await F.todasAsRevisoes()).revisoes.filter((r) => r.origem === "link").map((r) => [r.codigo, r.decisao, r.revisor]).sort(), [["1.1", "alteracao", "Rui Santos"], ["3.1", "aprovada", "Rui Santos"]]);
+  t("o editor mostra o pedido feito por link", (await F.perguntaParaCorrigir("1.1")).pergunta.pedidos.map((x) => x.comentario), ["Falta o sinal."]);
+  t("links ativos: 2 de 2 feitas", (await F.linksDeRevisao()).links.map((l) => [l.total, l.feitas]), [[2, 2]]);
+  await F.anularLinkRevisao((await F.linksDeRevisao()).links[0].link);
+  t("link anulado deixa de abrir", (await F.perguntasDoLink(lk)).invalido, true);
+  await F.sair(); await F.entrar({ email: "ana@x.pt", password: "abcdef12" });
+  { const s = await F.sessao(); await F.mfaVerificar(s.fatores[0].id, await F.demo.codigoAtual(s.fatores[0].id)); }
+  const rc = (await F.revisoesPorConfirmar("3.1")).revisoes;
+  t("a instrutora confirma com login e publica", [rc.length, (await F.confirmarRevisaoImportada(rc[0].id)).resultado], [1, "publicada"]);
+
   // Os meus dados no modo local (0008)
   await F.sair(); await F.registar({ email: "aluna@x.pt", password: "abcdef12", alcunha: "Aluna", declara16: true, aceitaTermos: true });
   const ex = (await F.exportarOsMeusDados()).dados;
@@ -305,6 +329,16 @@ const t = (nome, obtido, esperado) => res.push([nome, obtido, esperado]);
   t("erro da base passa tal como vem", (await SE.entrarNaEscola("ABCD2345")).erro, "Já estás associado à escola B. Para mudar, sai primeiro dessa escola na tua conta.");
   t("base sem a 0005: pede para correr o script", (await SE.sairDaEscola()).erro, "A base de dados ainda não tem as escolas. Corre o script 0005 no SQL Editor do Supabase.");
   t("atribuir sem instrutor envia null", [(await SE.atribuirInstrutor("a1", "")).erro !== undefined, re[re.length - 1]], [true, ["atribuir_instrutor", { aluno: "a1", instrutor: null }]]);
+
+  // Links de revisão no modo Supabase, sem login
+  const rl = [];
+  const SL = Supa.criar({ cliente: { rpc: (nome, args) => { rl.push([nome, args]);
+    if (nome === "perguntas_do_link") return resposta(args.token === "bom" ? { estado: "valido", revisor: "Rui", perguntas: [] } : args.token === "velho" ? { estado: "expirado" } : null);
+    if (nome === "rever_por_link") return resposta("registada");
+    return resposta(null, { code: "PGRST202", message: "Could not find the function public." + nome }); } } });
+  t("link válido, fora de prazo e errado", [(await SL.perguntasDoLink("bom")).revisor, (await SL.perguntasDoLink("velho")).invalido, (await SL.perguntasDoLink("x")).invalido], ["Rui", true, true]);
+  t("rever por link envia o token e a decisão", [(await SL.reverPorLink("bom", "v1", "aprovada", "")).ok, rl[3]], [true, ["rever_por_link", { token: "bom", versao: "v1", decisao: "aprovada", comentario: null }]]);
+  t("base sem a 0009: pede para correr o script", (await SL.todasAsRevisoes()).erro, "A base de dados ainda não tem os links de revisão. Corre o script 0009 no SQL Editor do Supabase.");
 
   let ok = 0;
   for (const [n, g, x] of res) { const p = JSON.stringify(g) === JSON.stringify(x); if (p) ok++; console.log((p ? "OK   " : "FALHA") + " " + n + (p ? "" : " (obtido " + JSON.stringify(g) + ", esperado " + JSON.stringify(x) + ")")); }

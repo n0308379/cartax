@@ -29,6 +29,8 @@ where id = (select id from auth.users where email = 'EMAIL_DO_INSTRUTOR@exemplo.
 
 -- 5. (Opcional) Limpar as revisões e as práticas de teste e voltar a pôr as 200 perguntas em revisão.
 -- delete from lesson_sessions;   -- só depois da 0004; apaga também as respostas
+-- delete from reviews_importadas;  -- só depois da 0006: revisões por link e da folha antiga
+-- delete from review_links;        -- só depois da 0009: links pessoais de revisão
 -- delete from reviews;
 -- update questions set versao_publicada_id = null;
 -- update question_versions set estado = 'em_revisao', revisor_id = null, aprovada_em = null where estado in ('publicada', 'a_rever');

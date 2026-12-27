@@ -65,6 +65,9 @@
       for (const [codigo, k] of Object.entries(d.correcoes)) explicacoes[codigo] = { explicacao: k.regra, artigo: k.artigo, exemplo: k.exemplo, erradas: k.erradas };
       return { ...base, banco: base.banco.map(aplicar), semCena: base.semCena.map(aplicar), explicacoes };
     }
+    const numeroDe = (d, codigo) => ((d.correcoes || {})[codigo] || { numero: 1 }).numero;
+    const LINK_INVALIDO = "Este link de revisão já não é válido. Pede um novo à CartaX.";
+    const linkValido = (d, token) => (d.linksRevisao || []).find((l) => l.token === token && !l.anulado && l.expira > new Date().toISOString()) || null;
     const eConteudo = (d, u) => aal2(d) && !!u && ["admin", "conteudo"].includes(u.perfil.papel_plataforma);
 
     // ---------- Escolas (as mesmas regras da migração 0005) ----------
@@ -421,10 +424,12 @@
         const d = ler(); const u = atual(d);
         if (!eConteudo(d, u)) return { ok: true, pedidos: [] };
         const c = conteudoAtual(d);
-        return { ok: true, pedidos: todasAsPerguntas(c).filter((q) => estadoDe(d, q.id) === "a_rever").map((q) => ({
+        const porLink = (codigo) => (d.importadas || []).filter((i) => i.codigo === codigo && i.estado === "por_confirmar" && i.decisao === "alteracao");
+        return { ok: true, pedidos: todasAsPerguntas(c).filter((q) => estadoDe(d, q.id) === "a_rever" || porLink(q.id).length).map((q) => ({
           versao: q.id, codigo: q.id, tema: q.tema, numero: ((d.correcoes || {})[q.id] || { numero: 1 }).numero, enunciado: q.enunciado, publicada: false,
           pedidos: ((d.revisoes || {})[q.id] || []).filter((r) => r.decisao === "alteracao")
-            .map((r) => ({ revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha, comentario: r.comentario, criado_em: r.criado_em })),
+            .map((r) => ({ revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha, comentario: r.comentario, criado_em: r.criado_em }))
+            .concat(porLink(q.id).map((i) => ({ revisor: i.revisor_nome, comentario: i.comentario, criado_em: i.feita_em }))),
         })) };
       },
 
@@ -443,7 +448,9 @@
           opcoes: q.opcoes.map(([texto, certa]) => ({ texto, correta: !!certa, explicacao: certa ? null : (e.erradas || {})[String(++k)] || null })),
           cena: q.cena ? { tipo: "ilustracao", descricao: q.cena } : tipoCena(q) === "fotografia" ? { tipo: "fotografia", prompt: q.imagem || "" } : null,
           pedidos: ((d.revisoes || {})[q.id] || []).filter((r) => r.decisao === "alteracao")
-            .map((r) => ({ revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha, comentario: r.comentario, criado_em: r.criado_em })),
+            .map((r) => ({ revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha, comentario: r.comentario, criado_em: r.criado_em }))
+            .concat((d.importadas || []).filter((i) => i.codigo === q.id && i.estado === "por_confirmar" && i.decisao === "alteracao")
+              .map((i) => ({ revisor: i.revisor_nome, comentario: i.comentario, criado_em: i.feita_em }))),
         } };
       },
 
@@ -468,15 +475,129 @@
           exemplo: t(dados.exemplo), opcoes: ops.map((o) => [t(o.texto), !!o.correta]), erradas,
           cena: dados.cena && dados.cena.descricao !== undefined ? dados.cena.descricao : anterior.cena };
         d.estados[codigo] = "em_revisao"; d.revisoes[codigo] = [];
+        for (const i of d.importadas || []) if (i.codigo === codigo && i.estado === "por_confirmar") i.estado = "ultrapassada";
         gravar(d);
         return { ok: true, versao: codigo };
       },
 
-      // As revisões feitas na ficha sem login só se importam no Supabase.
-      async revisoesPorConfirmar() { return { ok: true, revisoes: [] }; },
-      async revisoesImportadasPorConfirmar() { return { ok: true, revisoes: [] }; },
-      async confirmarRevisaoImportada() { return { erro: "No modo local não há revisões importadas." }; },
-      async descartarRevisaoImportada() { return { erro: "No modo local não há revisões importadas." }; },
+      // ---------- Links de revisão e resumo das revisões (as mesmas regras da migração 0009) ----------
+      async criarLinkRevisao({ revisor, escola, perguntas, dias = 30 }) {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { erro: "Não tens acesso a isto." };
+        const nome = String(revisor || "").trim();
+        if (nome.length < 2 || nome.length > 80) return { erro: "Escreve o nome do instrutor." };
+        if (!(dias >= 1 && dias <= 180)) return { erro: "O link vale entre 1 e 180 dias." };
+        const pedidas = [...new Set((perguntas || []).map((p) => String(p).trim()).filter(Boolean))];
+        const existem = new Set(todasAsPerguntas(conteudoAtual(d)).map((q) => q.id));
+        const falta = pedidas.filter((p) => !existem.has(p));
+        if (falta.length) return { erro: "Não existe a pergunta " + falta.join(", ") + "." };
+        const token = id() + id();
+        d.linksRevisao = d.linksRevisao || [];
+        d.linksRevisao.push({ id: id(), token, revisor: nome, escola: String(escola || "").trim() || null, codigos: pedidas.length ? pedidas : null,
+                              criado: agora(), expira: new Date(Date.now() + dias * 864e5).toISOString(), anulado: null, usado: null });
+        registar(d, u, "criar_link_revisao", null); gravar(d);
+        return { ok: true, token };
+      },
+      async linksDeRevisao() {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { ok: true, links: [] };
+        const total = todasAsPerguntas(conteudoAtual(d)).length;
+        return { ok: true, links: (d.linksRevisao || []).filter((l) => !l.anulado && l.expira > agora()).reverse().map((l) => ({
+          link: l.id, revisor_nome: l.revisor, escola_nome: l.escola, codigos: l.codigos, total: l.codigos ? l.codigos.length : total,
+          feitas: new Set((d.importadas || []).filter((i) => i.link === l.id && i.estado !== "descartada").map((i) => i.codigo)).size,
+          criado_em: l.criado, expira_em: l.expira, usado_em: l.usado })) };
+      },
+      async anularLinkRevisao(link) {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { erro: "Não tens acesso a isto." };
+        const l = (d.linksRevisao || []).find((x) => x.id === link && !x.anulado);
+        if (!l) return { erro: "Este link já foi anulado." };
+        l.anulado = agora(); registar(d, u, "anular_link_revisao", null); gravar(d);
+        return { ok: true };
+      },
+      async perguntasDoLink(token) {
+        const d = ler();
+        const l = linkValido(d, token);
+        if (!l) return { erro: LINK_INVALIDO, invalido: true };
+        const c = conteudoAtual(d);
+        return { ok: true, estado: "valido", revisor: l.revisor, escola: l.escola, expira_em: l.expira,
+          perguntas: todasAsPerguntas(c).filter((q) => !l.codigos || l.codigos.includes(q.id)).map((q) => {
+            const e = c.explicacoes[q.id] || {}; let k = 0;
+            const minha = (d.importadas || []).filter((i) => i.link === l.id && i.codigo === q.id && i.numero === numeroDe(d, q.id) && ["por_confirmar", "confirmada"].includes(i.estado)).pop();
+            return { versao: q.id + "@" + numeroDe(d, q.id), codigo: q.id, tema: q.tema, numero: numeroDe(d, q.id), tipo_cena: tipoCena(q),
+              aberta: ["rascunho", "em_revisao", "a_rever"].includes(estadoDe(d, q.id)), enunciado: q.enunciado, regra: e.explicacao, artigo: e.artigo, exemplo: e.exemplo,
+              opcoes: q.opcoes.map(([texto, certa]) => ({ texto, correta: !!certa, explicacao: certa ? null : (e.erradas || {})[String(++k)] || null })),
+              cena: q.cena ? { tipo: "ilustracao", descricao: q.cena } : tipoCena(q) === "fotografia" ? { tipo: "fotografia", prompt: q.imagem.replace(/^Fotografia IA\s*·\s*/i, "") } : null,
+              minha: minha ? { decisao: minha.decisao, comentario: minha.comentario, em: minha.feita_em } : null };
+          }) };
+      },
+      async reverPorLink(token, versao, decisao, comentario) {
+        const d = ler();
+        const l = linkValido(d, token);
+        if (!l) return { erro: LINK_INVALIDO };
+        const [codigo, n] = String(versao).split("@");
+        if (l.codigos && !l.codigos.includes(codigo)) return { erro: "Esta pergunta não faz parte do teu link." };
+        if (Number(n) !== numeroDe(d, codigo)) return { erro: "O texto desta pergunta mudou. Recarrega a página para veres a versão nova." };
+        if (!["rascunho", "em_revisao", "a_rever"].includes(estadoDe(d, codigo))) return { erro: "Esta versão já não está em revisão." };
+        if (!["aprovada", "alteracao"].includes(decisao)) return { erro: "Decisão inválida." };
+        const com = String(comentario || "").trim();
+        if (decisao === "alteracao" && !com) return { erro: "Escreve o que tem de ser corrigido." };
+        if (com.length > 2000) return { erro: "O comentário é demasiado comprido (máximo 2000 caracteres)." };
+        d.importadas = (d.importadas || []).filter((i) => !(i.link === l.id && i.codigo === codigo && i.numero === Number(n) && i.estado === "por_confirmar"));
+        d.importadas.push({ id: Date.now() + Math.random(), link: l.id, codigo, numero: Number(n), decisao, comentario: com || null, revisor_nome: l.revisor, escola: l.escola, feita_em: agora(), estado: "por_confirmar" });
+        l.usado = agora(); gravar(d);
+        return { ok: true };
+      },
+      async todasAsRevisoes() {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { ok: true, revisoes: [] };
+        const temas = Object.fromEntries(todasAsPerguntas(conteudoAtual(d)).map((q) => [q.id, q.tema]));
+        const conta = Object.entries(d.revisoes || {}).flatMap(([codigo, rs]) => rs.map((r) => ({ quando: r.criado_em, codigo, tema: temas[codigo], numero: numeroDe(d, codigo),
+          decisao: r.decisao, comentario: r.comentario, revisor: ((d.utilizadores[r.revisor] || {}).perfil || {}).alcunha,
+          escola: d.utilizadores[r.revisor] ? papeisDe(d, d.utilizadores[r.revisor]).map((p) => p.nomeEscola).join(", ") || null : null, origem: "conta", estado: "valida", importada: null })));
+        const porLink = (d.importadas || []).filter((i) => ["por_confirmar", "ultrapassada"].includes(i.estado)).map((i) => ({ quando: i.feita_em, codigo: i.codigo, tema: temas[i.codigo], numero: i.numero,
+          decisao: i.decisao, comentario: i.comentario, revisor: i.revisor_nome, escola: i.escola, origem: "link", estado: i.estado, importada: i.id }));
+        return { ok: true, revisoes: [...conta, ...porLink].sort((a, b) => (a.quando < b.quando ? 1 : -1)) };
+      },
+      async resumoDaRevisao() {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { ok: true, resumo: { total: 0, publicadas: 0, a_corrigir: 0, aprovadas_por_confirmar: 0 } };
+        const qs = todasAsPerguntas(conteudoAtual(d));
+        const tem = (codigo, decisao) => (d.importadas || []).some((i) => i.codigo === codigo && i.estado === "por_confirmar" && i.decisao === decisao);
+        return { ok: true, resumo: { total: qs.length, publicadas: qs.filter((q) => estadoDe(d, q.id) === "publicada").length,
+          a_corrigir: qs.filter((q) => estadoDe(d, q.id) === "a_rever" || tem(q.id, "alteracao")).length,
+          aprovadas_por_confirmar: qs.filter((q) => ["rascunho", "em_revisao"].includes(estadoDe(d, q.id)) && tem(q.id, "aprovada")).length } };
+      },
+
+      // Revisões por link: quem as fez confirma-as com login (no Supabase, também as importadas da folha).
+      async revisoesPorConfirmar(codigo) {
+        const d = ler(); const u = atual(d);
+        if (!podeRever(d, u)) return { ok: true, revisoes: [] };
+        return { ok: true, revisoes: (d.importadas || []).filter((i) => i.codigo === codigo && i.estado === "por_confirmar").map((i) => ({ id: i.id, decisao: i.decisao, comentario: i.comentario,
+          revisor_nome: i.revisor_nome, feita_em: i.feita_em, confirmavel: i.numero === numeroDe(d, codigo) && ["rascunho", "em_revisao", "a_rever"].includes(estadoDe(d, codigo)) })) };
+      },
+      async revisoesImportadasPorConfirmar() {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { ok: true, revisoes: [] };
+        return { ok: true, revisoes: (d.importadas || []).filter((i) => i.estado === "por_confirmar").map((i) => ({ id: i.id, codigo: i.codigo, decisao: i.decisao, comentario: i.comentario,
+          revisor_nome: i.revisor_nome, feita_em: i.feita_em, texto_igual: i.numero === numeroDe(d, i.codigo) })) };
+      },
+      async confirmarRevisaoImportada(importada) {
+        const i = (ler().importadas || []).find((x) => x.id === importada && x.estado === "por_confirmar");
+        if (!i) return { erro: "Esta revisão já foi tratada." };
+        if (i.numero !== numeroDe(ler(), i.codigo)) return { erro: "O texto mudou desde esta revisão. Revê a pergunta de novo." };
+        const r = await this.rever(i.codigo, i.decisao, i.comentario);
+        if (r.erro) return r;
+        const d = ler(); d.importadas.find((x) => x.id === importada).estado = "confirmada"; gravar(d);
+        return r;
+      },
+      async descartarRevisaoImportada(importada) {
+        const d = ler(); const u = atual(d);
+        if (!eConteudo(d, u)) return { erro: "Não tens acesso a isto." };
+        const i = (d.importadas || []).find((x) => x.id === importada && x.estado === "por_confirmar");
+        if (!i) return { erro: "Esta revisão já foi tratada." };
+        i.estado = "descartada"; gravar(d); return { ok: true };
+      },
 
       // ---------- Escolas, convites e painel ----------
       async escolasDaPlataforma() {
