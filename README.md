@@ -17,11 +17,21 @@ CartaX é um protótipo de uma app para quem está a tirar a carta de condução
 
 ## Página de experiência
 
-Em [`/experimentar`](https://cartax.skyxlee.com/experimentar/) está a demonstração para mostrar às escolas: cinco perguntas, um mini-exame com as mesmas cinco, a rotunda, uma missão «Vê o perigo», o «Vê o erro», o painel da escola (com alunos inventados) e a revisão de uma pergunta. Não precisa de conta e não envia nada.
+Em [`/experimentar`](https://cartax.skyxlee.com/experimentar/) está a demonstração para mostrar às escolas: cinco perguntas, um mini-exame com as mesmas cinco, a rotunda, uma rotunda real da Quinta do Conde, uma missão «Vê o perigo», o «Vê o erro», o painel da escola (com alunos inventados) e a revisão de uma pergunta. Não precisa de conta e não envia nada.
 
 - `experimentar/dados.js` é gerado do banco por `node experimentar/gerar.js`. A página só carrega as cinco perguntas. Se uma delas mudar no banco, voltar a gerar (`--verificar` diz se está atualizado).
 - `experimentar/volante.js` é o simulador da rotunda do protótipo, à parte.
 - `erro/?de=experimentar` mostra o caminho de volta para a experiência.
+
+## Sítios reais
+
+`locais/` recria sítios verdadeiros para conduzir, à escala. O primeiro é a rotunda da Avenida da Liberdade com a Avenida Principal, na Quinta do Conde, e aparece em `/experimentar/#local`.
+
+- `locais/<id>.js` tem as ruas, os edifícios e os jardins em metros, tirados de um ficheiro do OpenStreetMap: `node locais/gerar.js mapa.osm <lat> <lon> <id> > locais/<id>.js`. O `mapa.osm` não vai para o repositório. Os dados são © contribuidores do OpenStreetMap, com licença ODbL, e o crédito tem de aparecer sempre junto ao desenho.
+- `locais/percursos.js` tem o que o mapa não traz: sinais, passadeiras, nomes e percursos. Cada sinal e passadeira diz se foi visto em fotografia ou se falta confirmar no local.
+- `locais/motor.js` desenha o sítio, conduz os outros carros e avalia as decisões do aluno.
+
+Não se usam imagens do Google Maps nem do Street View.
 
 ## Como experimentar
 

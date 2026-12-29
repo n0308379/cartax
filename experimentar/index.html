@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1C1F26">
 <title>CartaX · Experimentar</title>
-<meta name="description" content="Experimente a CartaX: perguntas de código com cenas que mudam, um mini-exame, uma rotunda para conduzir, perceção de perigo e o painel da escola.">
+<meta name="description" content="Experimente a CartaX: perguntas de código com cenas que mudam, um mini-exame, duas rotundas para conduzir, perceção de perigo e o painel da escola.">
 <meta property="og:title" content="Experimente a CartaX">
 <meta property="og:description" content="Um pouco de tudo, sem conta e sem instalar nada.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -165,10 +165,13 @@
 <script src="../missoes/motor.js"></script>
 <script src="dados.js"></script>
 <script src="volante.js"></script>
+<script src="../locais/quinta-do-conde-liberdade.js"></script>
+<script src="../locais/percursos.js"></script>
+<script src="../locais/motor.js"></script>
 <script>
 (function () {
   "use strict";
-  const D = window.CartaXExperiencia, CENAS = window.CartaXCenas, MIS = window.CartaXMissoes, VOL = window.CartaXVolante;
+  const D = window.CartaXExperiencia, CENAS = window.CartaXCenas, MIS = window.CartaXMissoes, VOL = window.CartaXVolante, LOCAL = window.CartaXLocal;
   const main = document.getElementById("main"), $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const baralhar = (xs) => { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -190,6 +193,7 @@
     ["perguntas", "Cinco perguntas", "Cada resposta errada explica porquê. A cena muda, para não se decorar a imagem."],
     ["exame", "Mini-exame", "As mesmas cinco, contra o relógio e sem ajudas. O resultado só aparece no fim."],
     ["volante", "Conduzir a rotunda", "Travar, escolher a via e usar o pisca. No fim, cada decisão é avaliada."],
+    ["local", "Uma rotunda da Quinta do Conde", "Um sítio verdadeiro, à escala, com trânsito, peões e as ruas pelo nome."],
     ["perigo", "Ver o perigo a tempo", "Tocar quando o perigo começa. Quanto mais cedo, mais pontos."],
     ["erro", "Ver o erro", "Uma situação animada: o que fez mal o condutor e o que devia ter feito?"],
   ];
@@ -205,7 +209,7 @@
   function inicio() {
     main.innerHTML = '<div class="abertura"><h1 tabindex="-1">Experimente a CartaX</h1><p>Um pouco de tudo o que a app faz, sem conta e sem instalar nada. Comece por onde quiser.</p></div>'
       + '<div class="colunas"><section class="lado"><h2>O que o aluno faz</h2>' + paragens(ALUNO, 1) + '</section>'
-      + '<div class="lado" style="gap:30px"><section class="lado"><h2>O que a escola faz</h2>' + paragens(ESCOLA, 6) + '</section>'
+      + '<div class="lado" style="gap:30px"><section class="lado"><h2>O que a escola faz</h2>' + paragens(ESCOLA, ALUNO.length + 1) + '</section>'
       + '<section class="card estado"><h2>Em que ponto está</h2><ul class="sim"><li>200 perguntas com explicação e exemplo</li><li>Simulação do exame, com 30 perguntas em 30 minutos</li><li>Seis missões de perceção de perigo</li><li>Contas, convites e painel da escola, em testes</li></ul>'
       + '<ul class="falta"><li>Falta um instrutor que valide as perguntas</li><li>Faltam os primeiros alunos</li></ul>'
       + '<a class="bt pri" href="mailto:skyxlee.eunice.lee@gmail.com?subject=' + encodeURIComponent("CartaX: quero saber mais") + '">Falar com a CartaX</a>'
@@ -308,7 +312,26 @@
     abrir();
   }
 
-  /* ---------- 4. Ver o perigo ---------- */
+  /* ---------- 4. Conduzir num sítio real ---------- */
+  function local() {
+    const SITIO = "quinta-do-conde-liberdade", P = window.CartaXPercursos[SITIO];
+    main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Uma rotunda da Quinta do Conde</h1><div id="jogo"></div>'
+      + '<p class="nota">As ruas, os edifícios e os jardins vêm do OpenStreetMap. Os sinais, as passadeiras e o número de vias ainda vão ser confirmados no local.</p></div>';
+    parar = () => LOCAL.parar();
+    LOCAL.montar($("jogo"), SITIO, (r) => {
+      marcar("local");
+      const n = P.missoes.findIndex((m) => m.id !== r.missao);
+      main.innerHTML = '<div class="estreito"><h1 tabindex="-1">' + r.certas + ' de ' + r.total + ' decisões certas</h1>'
+        + '<ul class="linhas">' + r.decisoes.map((d) => '<li><span class="res ' + (d.ok ? "ok" : "mau") + '">' + (d.ok ? "✓ " : "✗ ") + esc(d.nome) + '</span>' + (d.ok ? "" : '<span>' + esc(d.porque) + '</span>') + '</li>').join("") + '</ul>'
+        + '<p>Esta é a primeira. A ideia é desenhar assim os sítios onde os alunos de cada escola aprendem a conduzir.</p>'
+        + '<button class="bt pri" type="button" id="outra">' + P.missoes[n].botao + '</button><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+      $("outra").onclick = () => { local(); LOCAL.comecar(n); };
+      abrir();
+    });
+    abrir();
+  }
+
+  /* ---------- 5. Ver o perigo ---------- */
   function perigo() {
     const M = D.missao;
     main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Ver o perigo a tempo</h1><div><div class="palco-jogo"><canvas id="cv" width="360" height="440" role="img" aria-label="Rua vista de cima, com o teu carro a circular"></canvas>'
@@ -345,7 +368,7 @@
     abrir();
   }
 
-  /* ---------- 6. Painel da escola (dados fictícios, com o que o painel real mostra) ---------- */
+  /* ---------- 7. Painel da escola (dados fictícios, com o que o painel real mostra) ---------- */
   const TEMAS = [["Prioridades em cruzamentos", 5], ["Rotundas", 5], ["Autoestrada", 5], ["Peões, ciclistas e passadeiras", 5], ["Ultrapassagem", 5], ["Veículos em marcha de urgência", 5], ["Sinalização", 5], ["Condições adversas e distância de segurança", 5],
     ["O condutor", 20], ["Sinais verticais", 20], ["Regras e manobras", 20], ["O condutor e o veículo", 20], ["Marcas, semáforos e estacionamento", 20], ["Diversos e o veículo", 20], ["Princípios gerais", 20], ["Outros utentes e a via", 20]];
   // Em cada tema: [dominadas, respondidas]
@@ -384,7 +407,7 @@
     abrir();
   }
 
-  /* ---------- 7. Rever uma pergunta ---------- */
+  /* ---------- 8. Rever uma pergunta ---------- */
   function revisao() {
     const q = D.perguntas[0]; let decisao = null;
     main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Rever uma pergunta</h1><p>É isto que o instrutor recebe, com um link pessoal e sem precisar de conta. Leia como se fosse para os seus alunos.</p>'
@@ -406,7 +429,7 @@
   }
 
   /* ---------- navegação ---------- */
-  const ECRAS = { inicio, perguntas, exame, volante, perigo, painel, revisao };
+  const ECRAS = { inicio, perguntas, exame, volante, local, perigo, painel, revisao };
   let parar = () => {}, primeira = true;
   function abrir() {
     window.scrollTo(0, 0);
