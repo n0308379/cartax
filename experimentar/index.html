@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1F26">
+<title>CartaX · Experimentar</title>
+<meta name="description" content="Experimente a CartaX: perguntas de código com cenas que mudam, um mini-exame, uma rotunda para conduzir, perceção de perigo e o painel da escola.">
+<meta property="og:title" content="Experimente a CartaX">
+<meta property="og:description" content="Um pouco de tudo, sem conta e sem instalar nada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+  :root{
+    --bg:#F5F3EE; --paper:#FFFFFF; --ink:#1C1F26; --soft:#4A5160; --line:#E2DFD6;
+    --blue:#1E63C4; --blue-bg:#E7F0FB; --ok:#1F7A4D; --ok-bg:#E3F3EA; --warn:#8A5A00; --warn-bg:#FBF0D9;
+    --bad:#B3261E; --bad-bg:#FBE9E7; --dark:#1C1F26; --amber:#F2B634;
+    --tit:'Barlow Condensed',Arial,sans-serif; --txt:'Atkinson Hyperlegible',Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--txt);font-size:17px;line-height:1.5}
+  button{font:inherit;color:inherit}
+  p{margin:0}
+  a{color:var(--blue)}
+  h1,h2,h3{font-family:var(--tit);font-weight:700;margin:0;text-wrap:balance;line-height:1.1}
+  h1{font-size:clamp(32px,7vw,46px)}
+  h1:focus{outline:none}
+  h2{font-size:25px}
+  h3{font-size:21px}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .top{background:var(--dark);color:#F5F3EE;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));position:sticky;top:0;z-index:5}
+  .top-in{max-width:1040px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:36px}
+  .logo{font-family:var(--tit);font-weight:700;font-size:24px;display:flex;align-items:center;gap:6px;color:#F5F3EE;text-decoration:none;white-space:nowrap}
+  .logo span{background:var(--blue);padding:0 8px;border-radius:6px}
+  .voltar{color:#F5F3EE;font-weight:700;text-underline-offset:3px;padding:6px 0}
+  .relogio{font-family:var(--tit);font-weight:700;font-size:24px;background:#262A33;border:1px solid #3A3F4B;border-radius:8px;padding:0 12px;min-width:80px;text-align:center;font-variant-numeric:tabular-nums}
+  main{max-width:1072px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+  .estreito{max-width:640px;margin:0 auto;display:grid;gap:16px}
+  .muted{color:var(--soft)}
+  .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .nota{font-size:15px;color:var(--soft)}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px}
+  .bt{display:block;width:100%;border:1px solid transparent;border-radius:12px;padding:13px 16px;font-weight:700;font-size:18px;cursor:pointer;text-align:center;text-decoration:none}
+  .bt.pri{background:var(--blue);color:#fff}
+  .bt.pri:hover{background:#1853A6}
+  .bt.sec{background:#fff;color:var(--ink);border-color:#C9C5B9}
+  .bt.sec:hover{border-color:var(--ink)}
+  .bt:disabled{opacity:.45;cursor:default}
+  .dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .link{background:none;border:0;color:var(--blue);font-weight:700;cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
+
+  /* início: a estrada com as paragens */
+  .abertura{display:grid;gap:10px;max-width:640px;margin-bottom:26px}
+  .abertura p{font-size:19px}
+  .colunas{display:grid;gap:34px}
+  @media (min-width:900px){.colunas{grid-template-columns:1.12fr 1fr;gap:48px;align-items:start}}
+  .lado{display:grid;gap:14px}
+  .estrada{list-style:none;margin:0;padding:0 0 0 44px;display:grid;gap:14px;position:relative}
+  .estrada::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:30px;border-radius:15px;background:#4a4e55}
+  .estrada::after{content:"";position:absolute;left:13.5px;top:14px;bottom:14px;width:3px;background:repeating-linear-gradient(#ece8dc 0 12px,transparent 12px 22px)}
+  .paragem{position:relative}
+  .paragem a{display:grid;grid-template-columns:1fr 104px;gap:14px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 16px;color:var(--ink);text-decoration:none;min-height:104px}
+  .paragem a:hover{border-color:var(--blue)}
+  .paragem img{width:104px;height:80px;object-fit:cover;border-radius:9px;display:block;background:#ddd;border:1px solid var(--line)}
+  .paragem p{font-size:15.5px;color:var(--soft);line-height:1.4;margin-top:3px}
+  .pino{position:absolute;left:-44px;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-family:var(--tit);font-weight:700;font-size:18px;z-index:1;box-shadow:0 0 0 3px #4a4e55}
+  .feito .pino{background:var(--ok)}
+  .estado{display:grid;gap:14px}
+  .estado ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+  .estado li{padding-left:26px;position:relative}
+  .estado li::before{position:absolute;left:0;top:0;font-weight:700}
+  .estado .sim li::before{content:"✓";color:var(--ok)}
+  .estado .falta li::before{content:"○";color:var(--warn)}
+
+  /* perguntas */
+  .cab{display:flex;justify-content:space-between;gap:12px;align-items:baseline;color:var(--soft);font-size:15px}
+  .barra{display:block;height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+  .barra i{display:block;height:100%;background:var(--blue);border-radius:4px}
+  .barra.verde i{background:var(--ok)}
+  .cena{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#DDE3D8}
+  .cena svg{display:block;width:100%;height:auto;max-height:min(40vh,420px)}
+  .cena-pe{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .enun{font-size:21px;font-weight:700;line-height:1.35}
+  .ops{display:grid;gap:10px}
+  .op{display:grid;grid-template-columns:22px 1fr;gap:10px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:13px 14px;cursor:pointer;font-size:18px;line-height:1.4}
+  .op:hover:not(:disabled){border-color:var(--blue)}
+  .op .l{font-family:var(--tit);font-weight:700;font-size:20px;line-height:1.25;color:var(--soft)}
+  .op:disabled{cursor:default}
+  .op[aria-pressed="true"]{border-color:var(--blue);background:var(--blue-bg)}
+  .op.certa{border-color:var(--ok);background:var(--ok-bg)}
+  .op.errada{border-color:var(--bad);background:var(--bad-bg)}
+  .op.apagada{opacity:.6}
+  .fb{border-radius:14px;padding:16px;display:grid;gap:10px;background:#fff;border:1px solid var(--line)}
+  .fb .veredito{font-family:var(--tit);font-weight:700;font-size:25px;line-height:1.1}
+  .fb.ok .veredito{color:var(--ok)} .fb.mau .veredito{color:var(--bad)}
+  .art{justify-self:start;font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;background:var(--blue-bg);color:#164B95}
+  details summary{cursor:pointer;color:var(--blue);font-weight:700}
+  details p{margin-top:6px}
+  .grande{font-family:var(--tit);font-weight:700;font-size:clamp(44px,12vw,64px);line-height:1}
+  .linhas{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .linhas>li{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px;background:#fff}
+  .linhas .res{font-weight:700}
+  .linhas .res.ok{color:var(--ok)} .linhas .res.mau{color:var(--bad)} .linhas .res.meio{color:var(--warn)}
+
+  /* jogos */
+  .palco-jogo{position:relative;border-radius:14px;overflow:hidden;background:#3c6b3f;max-width:420px;width:100%;margin:0 auto}
+  .palco-jogo canvas{display:block;width:100%;height:auto;touch-action:manipulation}
+  .tapa{position:absolute;inset:0;background:rgba(20,22,26,.84);color:#F5F3EE;display:grid;place-items:center;padding:22px;text-align:center}
+  .tapa>div{display:grid;gap:14px;max-width:310px}
+  .velocidade{position:absolute;right:10px;bottom:10px;background:rgba(20,22,26,.85);color:#F5F3EE;font-family:var(--tit);font-weight:700;font-size:20px;border-radius:8px;padding:2px 10px;font-variant-numeric:tabular-nums}
+  .comandos{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;width:100%;margin:12px auto 0}
+  .cmd{border:2px solid #C9C5B9;background:#fff;border-radius:12px;padding:13px 8px;font-weight:700;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  .cmd.on{border-color:#A87400;background:#FFE3A6}
+  .cmd.trava{background:var(--bad-bg);border-color:var(--bad)} .cmd.trava.on{background:var(--bad);color:#fff}
+  .cmd.acel{background:var(--ok-bg);border-color:var(--ok)} .cmd.acel.on{background:var(--ok);color:#fff}
+  .teclas{max-width:420px;margin:10px auto 0;display:none}
+  @media (hover:hover) and (pointer:fine){.teclas{display:block}}
+  .perigo{display:block;width:100%;max-width:420px;margin:12px auto 0;border:0;border-radius:14px;padding:16px;background:var(--amber);color:#1b1b1b;font-family:var(--tit);font-weight:700;font-size:30px;letter-spacing:.06em;cursor:pointer;touch-action:manipulation}
+  .perigo:active{transform:scale(.985)}
+  .perigo:disabled{opacity:.5}
+
+  /* painel */
+  .ficticio{background:var(--warn-bg);color:#6B4600;border-radius:10px;padding:9px 14px;font-size:15.5px}
+  .alunos{display:grid;gap:8px}
+  .aluno{display:grid;grid-template-columns:42px 1fr;gap:4px 12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  button.aluno{cursor:pointer} button.aluno:hover{border-color:var(--blue)}
+  .aluno .n{grid-row:1 / span 3;width:42px;height:42px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-family:var(--tit);font-weight:700;font-size:21px}
+  .aluno.completo .n{background:var(--ok)}
+  .aluno .nome{font-weight:700;line-height:1.25}
+  .aluno .info{font-size:15px;color:var(--soft)}
+  .duas{display:grid;gap:16px}
+  @media (min-width:820px){.duas{grid-template-columns:1.1fr 1fr;align-items:start}}
+  .largo{display:grid;gap:16px}
+  .simples{list-style:none;margin:0;padding:0;display:grid}
+  .simples li{padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+  .simples li:first-child{border-top:0}
+
+  /* revisão */
+  .rops{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .rops li{border:1px solid var(--line);border-radius:12px;padding:11px 14px}
+  .rops li.certa{border:2px solid var(--ok);background:var(--ok-bg)}
+  .rops .ajuda{font-size:15.5px;color:var(--soft);margin-top:4px}
+  .decide[aria-pressed="true"][data-d="ok"]{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .decide[aria-pressed="true"][data-d="cor"]{background:var(--amber);color:#1b1b1b;border-color:#A87400}
+  textarea{font:inherit;width:100%;border:2px solid #C9C5B9;border-radius:12px;padding:12px;resize:vertical;background:#fff;color:var(--ink)}
+  label{font-weight:700}
+  .erro{color:var(--bad);font-weight:700}
+  .erro:empty{display:none}
+  footer{max-width:1072px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));font-size:14.5px;color:var(--soft)}
+  @media (max-width:420px){.paragem a{grid-template-columns:1fr 84px}.paragem img{width:84px;height:74px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="#inicio" aria-label="CartaX, início da experiência"><span>Carta</span>X</a>
+  <span class="relogio" id="relogio" hidden aria-label="Tempo que falta">5:00</span>
+  <a class="voltar" id="voltar" href="#inicio" hidden>← Ver tudo</a>
+</div></header>
+<main id="main"></main>
+<footer>Perguntas escritas pela CartaX a partir do Código da Estrada, ainda por validar por um instrutor. Nada do que faz aqui fica guardado fora deste aparelho.</footer>
+
+<script src="../cenas/desenhador.js"></script>
+<script src="../missoes/motor.js"></script>
+<script src="dados.js"></script>
+<script src="volante.js"></script>
+<script>
+(function () {
+  "use strict";
+  const D = window.CartaXExperiencia, CENAS = window.CartaXCenas, MIS = window.CartaXMissoes, VOL = window.CartaXVolante;
+  const main = document.getElementById("main"), $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const baralhar = (xs) => { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+
+  /* ---------- o que já foi experimentado (só neste aparelho) ---------- */
+  const CHAVE = "cartax.experiencia";
+  const feitos = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || []; } catch (e) { return []; } };
+  const marcar = (id) => { try { const f = feitos(); if (!f.includes(id)) localStorage.setItem(CHAVE, JSON.stringify(f.concat(id))); } catch (e) { /* sem acesso */ } };
+
+  /* ---------- cenas ---------- */
+  let nCena = 0;
+  const sementeNova = (antes) => { let s; do { s = 1 + Math.floor(Math.random() * 20); } while (s === antes); return s; };
+  // Cada desenho leva um sufixo nos ids internos, para dois na mesma página não se misturarem.
+  const cena = (q, semente) => { nCena++; try { return CENAS.desenhar(q.cena, { semente }).svg.replace(/brilhoAzul/g, "brilhoAzul" + nCena); } catch (e) { return ""; } };
+
+  /* ---------- início ---------- */
+  const ALUNO = [
+    ["perguntas", "Cinco perguntas", "Cada resposta errada explica porquê. A cena muda, para não se decorar a imagem."],
+    ["exame", "Mini-exame", "As mesmas cinco, contra o relógio e sem ajudas. O resultado só aparece no fim."],
+    ["volante", "Conduzir a rotunda", "Travar, escolher a via e usar o pisca. No fim, cada decisão é avaliada."],
+    ["perigo", "Ver o perigo a tempo", "Tocar quando o perigo começa. Quanto mais cedo, mais pontos."],
+    ["erro", "Ver o erro", "Uma situação animada: o que fez mal o condutor e o que devia ter feito?"],
+  ];
+  const ESCOLA = [
+    ["painel", "Painel da escola", "Onde cada aluno está, o que falha e o que treinou."],
+    ["revisao", "Rever uma pergunta", "O trabalho do instrutor: ler, aprovar ou pedir uma correção."],
+  ];
+  function paragens(lista, inicio) {
+    const f = feitos();
+    return '<ol class="estrada">' + lista.map(([id, t, d], i) => '<li class="paragem' + (f.includes(id) ? " feito" : "") + '"><span class="pino" aria-hidden="true">' + (f.includes(id) ? "✓" : inicio + i) + '</span>'
+      + '<a href="' + (id === "erro" ? "../erro/?de=experimentar" : "#" + id) + '"><div><h3>' + t + (f.includes(id) ? '<span class="so"> (já experimentado)</span>' : "") + '</h3><p>' + d + '</p></div><img src="img/' + id + '.webp" alt="" width="208" height="160" loading="lazy"></a></li>').join("") + '</ol>';
+  }
+  function inicio() {
+    main.innerHTML = '<div class="abertura"><h1 tabindex="-1">Experimente a CartaX</h1><p>Um pouco de tudo o que a app faz, sem conta e sem instalar nada. Comece por onde quiser.</p></div>'
+      + '<div class="colunas"><section class="lado"><h2>O que o aluno faz</h2>' + paragens(ALUNO, 1) + '</section>'
+      + '<div class="lado" style="gap:30px"><section class="lado"><h2>O que a escola faz</h2>' + paragens(ESCOLA, 6) + '</section>'
+      + '<section class="card estado"><h2>Em que ponto está</h2><ul class="sim"><li>200 perguntas com explicação e exemplo</li><li>Simulação do exame, com 30 perguntas em 30 minutos</li><li>Seis missões de perceção de perigo</li><li>Contas, convites e painel da escola, em testes</li></ul>'
+      + '<ul class="falta"><li>Falta um instrutor que valide as perguntas</li><li>Faltam os primeiros alunos</li></ul>'
+      + '<a class="bt pri" href="mailto:skyxlee.eunice.lee@gmail.com?subject=' + encodeURIComponent("CartaX: quero saber mais") + '">Falar com a CartaX</a>'
+      + '<p class="nota">Eunice Lee, Skyxlee · skyxlee.eunice.lee@gmail.com</p></section></div></div>';
+  }
+
+  /* ---------- 1. Cinco perguntas ---------- */
+  function perguntas() {
+    const itens = D.perguntas.map((q) => ({ q, ordem: baralhar(q.opcoes.map((_, i) => i)), semente: sementeNova(), certa: null }));
+    let i = 0;
+    const pintar = () => {
+      const it = itens[i], q = it.q;
+      main.innerHTML = '<div class="estreito"><div class="cab"><span>' + esc(q.tema) + '</span><span>' + (i + 1) + ' de ' + itens.length + '</span></div><span class="barra" aria-hidden="true"><i style="width:' + (100 * i / itens.length) + '%"></i></span>'
+        + '<h1 class="enun" tabindex="-1" style="font-family:var(--txt)">' + esc(q.enunciado) + '</h1>'
+        + '<div><div class="cena" id="cena">' + cena(q, it.semente) + '</div><div class="cena-pe"><span class="nota">20 cenas para a mesma pergunta</span><button class="link" type="button" id="outraCena">Ver outra cena</button></div></div>'
+        + '<div class="ops" role="group" aria-label="Respostas">' + it.ordem.map((o, k) => '<button class="op" type="button" data-o="' + o + '"><span class="l">' + "ABCD"[k] + '</span><span>' + esc(q.opcoes[o][0]) + '</span></button>').join("") + '</div>'
+        + '<div id="fb" aria-live="polite"></div></div>';
+      $("outraCena").onclick = () => { it.semente = sementeNova(it.semente); $("cena").innerHTML = cena(q, it.semente); };
+      main.querySelectorAll(".op").forEach((b) => b.onclick = () => responder(it, Number(b.dataset.o), b));
+      abrir();
+    };
+    const responder = (it, o, b) => {
+      const q = it.q; it.certa = !!q.opcoes[o][1];
+      main.querySelectorAll(".op").forEach((x) => { x.disabled = true; x.classList.add(q.opcoes[Number(x.dataset.o)][1] ? "certa" : x === b ? "errada" : "apagada"); });
+      $("fb").innerHTML = '<div class="fb ' + (it.certa ? "ok" : "mau") + '"><p class="veredito">' + (it.certa ? "Certo" : "Não é bem assim") + '</p>'
+        + (it.certa ? "" : '<p>' + esc(q.erradas[o]) + '</p>') + '<p><b>A regra.</b> ' + esc(q.explicacao) + '</p><span class="art">' + esc(q.artigo) + '</span>'
+        + '<details><summary>Dá-me um exemplo</summary><p>' + esc(q.exemplo) + '</p></details>'
+        + '<button class="bt pri" type="button" id="seg">' + (i + 1 < itens.length ? "Seguinte" : "Ver o resultado") + '</button></div>';
+      $("seg").onclick = () => { i++; if (i < itens.length) pintar(); else fim(); };
+      $("fb").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      $("seg").focus({ preventScroll: true });
+    };
+    const fim = () => {
+      marcar("perguntas");
+      const c = itens.filter((x) => x.certa).length;
+      main.innerHTML = '<div class="estreito"><h1 tabindex="-1">' + (c === itens.length ? "Acertaste em todas" : "Acertaste em " + c + " de " + itens.length) + '</h1>'
+        + '<p>Na app completa, as que falhaste voltam no fim da ronda e aparecem primeiro na seguinte.</p>'
+        + '<ul class="linhas">' + itens.map((x) => '<li><span class="res ' + (x.certa ? "ok" : "mau") + '">' + (x.certa ? "Certa" : "Para rever") + '</span><span>' + esc(x.q.enunciado) + '</span></li>').join("") + '</ul>'
+        + '<a class="bt pri" href="#exame">Fazer o mini-exame</a><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+      abrir();
+    };
+    pintar();
+  }
+
+  /* ---------- 2. Mini-exame ---------- */
+  function exame() {
+    const itens = baralhar(D.perguntas).map((q) => ({ q, ordem: baralhar(q.opcoes.map((_, i) => i)), semente: sementeNova(), resp: null }));
+    const SEG = 300; let i = 0, fimEm = 0, tique = null, entregue = false;
+    parar = () => { clearInterval(tique); $("relogio").hidden = true; };
+    const relogio = () => { const s = Math.max(0, Math.round((fimEm - Date.now()) / 1000)); $("relogio").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); if (s <= 0) entregar(true); };
+    main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Mini-exame</h1><p>Cinco perguntas em cinco minutos, uma de cada vez. Só sabes o resultado quando entregares, como no exame.</p>'
+      + '<p class="nota">O exame a sério, e a simulação completa da app, têm 30 perguntas em 30 minutos. Passa-se com 27 certas.</p><button class="bt pri" type="button" id="ja">Começar</button></div>';
+    $("ja").onclick = () => { fimEm = Date.now() + SEG * 1000; $("relogio").hidden = false; relogio(); tique = setInterval(relogio, 500); pintar(); };
+    abrir();
+    const pintar = () => {
+      const it = itens[i], ultima = i === itens.length - 1;
+      main.innerHTML = '<div class="estreito"><div class="cab"><span>Pergunta ' + (i + 1) + ' de ' + itens.length + '</span><span id="nresp"></span></div><span class="barra" aria-hidden="true"><i style="width:' + (100 * (i + 1) / itens.length) + '%"></i></span>'
+        + '<div class="cena">' + cena(it.q, it.semente) + '</div><h1 class="enun" tabindex="-1" style="font-family:var(--txt)">' + esc(it.q.enunciado) + '</h1>'
+        + '<div class="ops" role="group" aria-label="Respostas">' + it.ordem.map((o, k) => '<button class="op" type="button" data-o="' + o + '" aria-pressed="' + (it.resp === o) + '"><span class="l">' + "ABCD"[k] + '</span><span>' + esc(it.q.opcoes[o][0]) + '</span></button>').join("") + '</div>'
+        + '<div class="dupla"><button class="bt sec" type="button" id="ant"' + (i ? "" : " disabled") + '>Anterior</button><button class="bt ' + (ultima ? "pri" : "sec") + '" type="button" id="seg">' + (ultima ? "Entregar" : "Seguinte") + '</button></div><p class="nota" id="aviso" role="status"></p></div>';
+      const conta = () => { $("nresp").textContent = plural(itens.filter((x) => x.resp !== null).length, "respondida", "respondidas"); };
+      conta();
+      main.querySelectorAll(".op").forEach((b) => b.onclick = () => { it.resp = Number(b.dataset.o); main.querySelectorAll(".op").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); conta(); });
+      $("ant").onclick = () => { i--; pintar(); };
+      let avisado = false;
+      $("seg").onclick = () => {
+        if (!ultima) { i++; return pintar(); }
+        const falta = itens.filter((x) => x.resp === null).length;
+        if (falta && !avisado) { avisado = true; $("aviso").textContent = (falta === 1 ? "Falta 1 resposta, que conta como errada." : "Faltam " + falta + " respostas, que contam como erradas.") + " Toca outra vez em Entregar para terminar."; return; }
+        entregar(false);
+      };
+      abrir();
+    };
+    const entregar = (tempo) => {
+      if (entregue) return; entregue = true; parar(); marcar("exame");
+      const c = itens.filter((x) => x.resp !== null && x.q.opcoes[x.resp][1]).length;
+      main.innerHTML = '<div class="estreito"><h1 tabindex="-1">' + (tempo ? "O tempo acabou: " : "") + c + ' de ' + itens.length + ' certas</h1>'
+        + '<p>Na simulação completa, o resultado vem também por tema do programa, para se ver onde falta estudar.</p>'
+        + '<ul class="linhas">' + itens.map((x) => { const ok = x.resp !== null && x.q.opcoes[x.resp][1], boa = x.q.opcoes.find((o) => o[1])[0];
+          return '<li><span class="res ' + (ok ? "ok" : "mau") + '">' + (ok ? "Certa" : x.resp === null ? "Sem resposta" : "Errada") + '</span><b>' + esc(x.q.enunciado) + '</b>'
+            + (ok || x.resp === null ? "" : '<span>Respondeste «' + esc(x.q.opcoes[x.resp][0]) + '».</span><span>' + esc(x.q.erradas[x.resp]) + '</span>') + '<span>Resposta certa: «' + esc(boa) + '».</span></li>'; }).join("") + '</ul>'
+        + '<a class="bt pri" href="#volante">Conduzir a rotunda</a><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+      abrir();
+    };
+  }
+
+  /* ---------- 3. Conduzir a rotunda ---------- */
+  function volante() {
+    main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Conduzir a rotunda</h1><div id="jogo"></div></div>';
+    parar = () => VOL.parar();
+    VOL.montar($("jogo"), (r) => {
+      marcar("volante");
+      const outra = r.saida === 1 ? 3 : 1;
+      main.innerHTML = '<div class="estreito"><h1 tabindex="-1">' + r.certas + ' de ' + r.total + ' decisões certas</h1>'
+        + '<ul class="linhas">' + r.decisoes.map((d) => '<li><span class="res ' + (d.ok ? "ok" : "mau") + '">' + (d.ok ? "✓ " : "✗ ") + esc(d.nome) + '</span>' + (d.ok ? "" : '<span>' + esc(d.porque) + '</span>') + '</li>').join("") + '</ul>'
+        + '<button class="bt pri" type="button" id="outra">Tentar a ' + outra + '.ª saída</button><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+      $("outra").onclick = () => { volante(); VOL.comecar(outra); };
+      abrir();
+    });
+    abrir();
+  }
+
+  /* ---------- 4. Ver o perigo ---------- */
+  function perigo() {
+    const M = D.missao;
+    main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Ver o perigo a tempo</h1><div><div class="palco-jogo"><canvas id="cv" width="360" height="440" role="img" aria-label="Rua vista de cima, com o teu carro a circular"></canvas>'
+      + '<div class="tapa" id="ov"><div><h2>' + esc(M.nome) + '</h2><p>O teu carro é o azul. Toca em PERIGO quando vires começar um perigo. Nesta rua há ' + M.perigos.length + '.</p><button class="bt pri" type="button" id="ja">Começar</button></div></div></div>'
+      + '<button class="perigo" type="button" id="hz" disabled>PERIGO</button><p class="nota teclas">No computador, também podes usar a barra de espaços.</p></div></div>';
+    const cv = $("cv"), ctx = cv.getContext("2d");
+    let inst = MIS.preparar(M, 1), t = 0, raf = 0, antes = 0, vivo = false; const toques = [];
+    MIS.desenhar(ctx, inst, 0, []);
+    const tocar = () => { if (!vivo) return; const r = MIS.tocar(inst, t); toques.push({ t, ok: r.acerto }); };
+    const espaco = (e) => { if (e.code === "Space" && vivo) { e.preventDefault(); if (!e.repeat) tocar(); } };
+    addEventListener("keydown", espaco);
+    parar = () => { vivo = false; cancelAnimationFrame(raf); removeEventListener("keydown", espaco); };
+    $("hz").addEventListener("click", (e) => { if (e.detail !== 0 || e.pointerType) tocar(); });
+    cv.addEventListener("pointerdown", tocar);
+    const passo = (agora) => {
+      if (!vivo) return;
+      t += Math.min(.05, (agora - antes) / 1000); antes = agora;
+      MIS.desenhar(ctx, inst, t, toques);
+      if (t >= inst.duracao) return acabar();
+      raf = requestAnimationFrame(passo);
+    };
+    $("ja").onclick = () => { $("ov").hidden = true; $("hz").disabled = false; $("hz").focus({ preventScroll: true }); inst = MIS.preparar(M, sementeNova()); t = 0; vivo = true; antes = performance.now(); raf = requestAnimationFrame(passo); };
+    const acabar = () => {
+      parar(); marcar("perigo");
+      const pts = inst.hits.reduce((a, b) => a + (b || 0), 0), txt = (p) => p == null ? "Não viste" : p === 5 ? "Viste cedo" : p === 3 ? "Viste a tempo" : "Viste muito em cima";
+      main.innerHTML = '<div class="estreito"><h1 tabindex="-1">' + pts + ' de ' + inst.perigos.length * 5 + ' pontos</h1><ul class="linhas">'
+        + inst.perigos.map((h, k) => { const p = inst.hits[k]; return '<li><span class="res ' + (p == null ? "mau" : p === 5 ? "ok" : "meio") + '">' + txt(p) + ' · ' + plural(p || 0, "ponto", "pontos") + '</span><b>' + esc(h.nome) + '</b><span>' + esc(h.dica) + '</span></li>'; }).join("")
+        + (inst.falsos ? '<li><b>' + plural(inst.falsos, "toque fora de tempo", "toques fora de tempo") + '</b><span>Tocar sem haver perigo não dá pontos.</span></li>' : "") + '</ul>'
+        + '<p>A app tem seis missões: perto de uma escola, à noite, à chuva e outras. Em Portugal não há exame de perceção de perigo: é treino para a estrada.</p>'
+        + '<button class="bt pri" type="button" id="rep">Repetir</button><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+      $("rep").onclick = perigo;
+      abrir();
+    };
+    abrir();
+  }
+
+  /* ---------- 6. Painel da escola (dados fictícios, com o que o painel real mostra) ---------- */
+  const TEMAS = [["Prioridades em cruzamentos", 5], ["Rotundas", 5], ["Autoestrada", 5], ["Peões, ciclistas e passadeiras", 5], ["Ultrapassagem", 5], ["Veículos em marcha de urgência", 5], ["Sinalização", 5], ["Condições adversas e distância de segurança", 5],
+    ["O condutor", 20], ["Sinais verticais", 20], ["Regras e manobras", 20], ["O condutor e o veículo", 20], ["Marcas, semáforos e estacionamento", 20], ["Diversos e o veículo", 20], ["Princípios gerais", 20], ["Outros utentes e a via", 20]];
+  // Em cada tema: [dominadas, respondidas]
+  const ALUNOS = [
+    { nome: "Marta", quando: "hoje", pct: 84, instrutor: "Sofia", desde: "2 de novembro", temas: [[5,5],[4,5],[5,5],[5,5],[5,5],[5,5],[5,5],[4,5],[18,20],[19,20],[16,20],[14,17],[12,14],[0,0],[0,0],[0,0]], rever: ["2.1", "10.8"],
+      sessoes: ["Hoje · Marcas, semáforos e estacionamento · 14 respostas · 86 % à primeira", "Ontem · O condutor e o veículo · 17 respostas · 82 % à primeira", "Há 3 dias · Regras e manobras · 20 respostas · 80 % à primeira"],
+      treino: ["Ontem · Ao volante · Rotunda, 3.ª saída · 5 de 6 decisões certas", "Há 3 dias · Vê o perigo · Perto de uma escola · 11 de 15 pontos"] },
+    { nome: "Diogo", quando: "ontem", pct: 71, instrutor: "Sofia", desde: "16 de novembro", temas: [[4,5],[3,5],[4,5],[5,5],[3,5],[4,5],[4,5],[3,5],[13,20],[11,18],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]], rever: ["2.1", "10.8"],
+      sessoes: ["Ontem · Sinais verticais · 18 respostas · 61 % à primeira", "Há 2 dias · O condutor · 20 respostas · 65 % à primeira"],
+      treino: ["Ontem · Vê o perigo · Rua com carros estacionados · 6 de 10 pontos"] },
+    { nome: "Inês", quando: "há 2 dias", pct: 92, instrutor: "Paulo", desde: "12 de outubro", temas: [[5,5],[5,5],[5,5],[5,5],[5,5],[5,5],[5,5],[5,5],[20,20],[20,20],[19,20],[18,20],[19,20],[17,18],[19,20],[15,16]], rever: ["15.19"],
+      sessoes: ["Há 2 dias · Outros utentes e a via · 16 respostas · 94 % à primeira", "Há 4 dias · Princípios gerais · 20 respostas · 95 % à primeira"],
+      treino: ["Há 2 dias · Ao volante · Rotunda, 1.ª saída · 5 de 5 decisões certas", "Há 5 dias · Vê o perigo · Rua à chuva · 13 de 15 pontos"] },
+    { nome: "Rui", quando: "há 12 dias", pct: 50, instrutor: "Paulo", desde: "30 de novembro", temas: [[3,5],[2,5],[2,4],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]], rever: ["2.1", "3.1"],
+      sessoes: ["Há 12 dias · Autoestrada · 4 respostas · 50 % à primeira"], treino: [] },
+  ];
+  const TOTAL = TEMAS.reduce((a, t) => a + t[1], 0), soma = (al, k) => al.temas.reduce((a, t) => a + t[k], 0);
+  const avisoFicticio = '<p class="ficticio">Os alunos desta página são inventados.</p>';
+  function painel() {
+    marcar("painel");
+    main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Os alunos da escola</h1>' + avisoFicticio + '<p>A barra mostra as perguntas dominadas, ou seja, aquelas em que a última resposta está certa. Toque num aluno para abrir a ficha.</p><div class="alunos">'
+      + ALUNOS.map((a, i) => { const d = soma(a, 0); return '<button class="aluno" type="button" data-i="' + i + '"><span class="n">' + a.nome[0] + '</span><span class="nome">' + a.nome + '</span><span class="info">' + d + ' de ' + TOTAL + ' dominadas · ' + a.quando + ' · ' + a.pct + ' % certas à primeira (30 dias) · ' + a.instrutor + '</span><span class="barra verde" aria-hidden="true"><i style="width:' + (100 * d / TOTAL) + '%"></i></span></button>'; }).join("")
+      + '</div><section class="card"><h2>O que a escola pode contar</h2><ul class="simples"><li><b>Já existe, em testes:</b> convidar a equipa e os alunos, ver esta lista e a ficha de cada um.</li><li><b>Vem durante o piloto:</b> tarefas atribuídas aos alunos e relatórios.</li><li><b>Privacidade:</b> a escola só vê quem aceita o convite, e o aluno sabe quem consultou a ficha dele.</li></ul></section><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+    main.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => ficha(ALUNOS[Number(b.dataset.i)]));
+    abrir();
+  }
+  function ficha(a) {
+    const falta = soma(a, 1) - soma(a, 0), lista = (xs, vazio) => '<ul class="simples">' + (xs.length ? xs : [vazio]).map((x) => '<li>' + x + '</li>').join("") + '</ul>';
+    const visiveis = a.temas.map((t, i) => ({ t, i })).filter((x) => x.t[1] > 0);
+    main.innerHTML = '<div class="largo"><div><button class="link" type="button" id="lista">← Alunos</button><h1 tabindex="-1">' + a.nome + '</h1><p class="muted">Na escola desde ' + a.desde + ' · instrutor responsável: ' + a.instrutor + '</p></div>' + avisoFicticio
+      + '<div class="duas"><section class="card"><h2>Progresso por tema</h2><div class="alunos">' + visiveis.map(({ t, i }) => '<div class="aluno' + (t[0] === TEMAS[i][1] ? " completo" : "") + '"><span class="n">' + (i + 1) + '</span><span class="nome">' + TEMAS[i][0] + '</span><span class="info">' + t[0] + ' de ' + TEMAS[i][1] + ' dominadas' + (t[1] > t[0] ? ' · ' + (t[1] - t[0]) + ' para rever' : "") + '</span><span class="barra verde" aria-hidden="true"><i style="width:' + (100 * t[0] / TEMAS[i][1]) + '%"></i></span></div>').join("") + '</div>'
+      + (visiveis.length < TEMAS.length ? '<p class="nota">' + (TEMAS.length - visiveis.length === 1 ? "Falta começar 1 tema." : "Faltam começar " + (TEMAS.length - visiveis.length) + " temas.") + '</p>' : "") + '</section>'
+      + '<div class="largo"><section class="card"><h2>Para rever</h2><p class="nota">Perguntas cuja última resposta foi errada: ' + falta + '. Por exemplo:</p>' + lista(a.rever.map((id) => esc(D.perguntas.find((q) => q.id === id).enunciado)), "Nada para rever.") + '</section>'
+      + '<section class="card"><h2>Últimas sessões</h2>' + lista(a.sessoes, "Ainda sem sessões.") + '</section><section class="card"><h2>Simulador e missões</h2>' + lista(a.treino, "Ainda sem treino ao volante.") + '</section></div></div></div>';
+    $("lista").onclick = painel;
+    abrir();
+  }
+
+  /* ---------- 7. Rever uma pergunta ---------- */
+  function revisao() {
+    const q = D.perguntas[0]; let decisao = null;
+    main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Rever uma pergunta</h1><p>É isto que o instrutor recebe, com um link pessoal e sem precisar de conta. Leia como se fosse para os seus alunos.</p>'
+      + '<div class="cena">' + cena(q, 4) + '</div><p class="enun">' + esc(q.enunciado) + '</p>'
+      + '<ol class="rops">' + q.opcoes.map((o, i) => '<li class="' + (o[1] ? "certa" : "") + '"><b>' + "ABCD"[i] + '</b> ' + esc(o[0]) + '<p class="ajuda">' + (o[1] ? "Resposta certa" : "Se o aluno escolher esta: " + esc(q.erradas[i])) + '</p></li>').join("") + '</ol>'
+      + '<section class="card"><div><h3>Explicação</h3><p>' + esc(q.explicacao) + '</p></div><div><h3>Exemplo</h3><p>' + esc(q.exemplo) + '</p></div><div><h3>Base legal</h3><p>' + esc(q.artigo) + '</p></div></section>'
+      + '<section class="card" id="decidir"><h2>Está certa? Dizia isto assim aos seus alunos?</h2><div class="dupla"><button class="bt sec decide" type="button" data-d="ok" aria-pressed="false">Aprovar</button><button class="bt sec decide" type="button" data-d="cor" aria-pressed="false">Pedir correção</button></div>'
+      + '<div><label for="com">Comentário <span class="muted" id="comAjuda" style="font-weight:400">(opcional)</span></label><textarea id="com" rows="3"></textarea></div><p class="erro" id="err" role="alert"></p><button class="bt pri" type="button" id="env">Enviar</button></section></div>';
+    main.querySelectorAll(".decide").forEach((b) => b.onclick = () => { decisao = b.dataset.d; main.querySelectorAll(".decide").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("comAjuda").textContent = decisao === "cor" ? "(diga o que corrigir)" : "(opcional)"; $("err").textContent = ""; });
+    $("env").onclick = () => {
+      if (!decisao) return void ($("err").textContent = "Escolha Aprovar ou Pedir correção.");
+      if (decisao === "cor" && !$("com").value.trim()) { $("err").textContent = "Escreva o que é preciso corrigir."; return $("com").focus(); }
+      marcar("revisao");
+      main.innerHTML = '<div class="estreito"><h1 tabindex="-1">' + (decisao === "ok" ? "Pergunta aprovada" : "Correção pedida") + '</h1><p>' + (decisao === "ok" ? "Na revisão a sério, a decisão fica registada com o nome do instrutor e a data." : "Na revisão a sério, a CartaX corrige a pergunta e volta a mostrá-la ao instrutor.") + ' Aqui, na experiência, nada foi enviado nem guardado.</p>'
+        + '<p>As primeiras cinco perguntas levam menos de uma hora a rever.</p><a class="bt pri" href="mailto:skyxlee.eunice.lee@gmail.com?subject=' + encodeURIComponent("CartaX: quero rever as primeiras 5 perguntas") + '">Quero rever as primeiras cinco</a><a class="bt sec" href="#inicio">Ver tudo</a></div>';
+      abrir();
+    };
+    abrir();
+  }
+
+  /* ---------- navegação ---------- */
+  const ECRAS = { inicio, perguntas, exame, volante, perigo, painel, revisao };
+  let parar = () => {}, primeira = true;
+  function abrir() {
+    window.scrollTo(0, 0);
+    const h = main.querySelector("h1"); if (h && !primeira) h.focus({ preventScroll: true });
+    primeira = false;
+  }
+  function ir() {
+    parar(); parar = () => {};
+    const id = ECRAS[location.hash.slice(1)] ? location.hash.slice(1) : "inicio";
+    $("voltar").hidden = id === "inicio"; $("relogio").hidden = true;
+    ECRAS[id](); if (id === "inicio") abrir();
+  }
+  addEventListener("hashchange", ir);
+  addEventListener("pageshow", (e) => { if (e.persisted && (!location.hash || location.hash === "#inicio")) inicio(); });
+  ir();
+})();
+</script>
+</body>
+</html>

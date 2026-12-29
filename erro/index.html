@@ -22,6 +22,7 @@
   .logo{font-family:'Barlow Condensed',Arial,sans-serif;font-weight:700;font-size:24px;display:flex;align-items:center;gap:6px;color:#F5F3EE;text-decoration:none}
   .logo span{background:var(--blue);padding:0 8px;border-radius:6px}
   .logo small{font-family:'Atkinson Hyperlegible',Arial,sans-serif;font-weight:400;font-size:15px;color:#C9CED8;margin-left:6px}
+  .voltar{color:#F5F3EE;font-weight:700;text-underline-offset:3px;padding:6px 0;white-space:nowrap}
   .selo{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#3A3F4B;color:#F2B634;border-radius:6px;padding:2px 8px}
   main{max-width:760px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:16px}
   h1{font-family:'Barlow Condensed',Arial,sans-serif;font-weight:700;font-size:clamp(30px,7vw,42px);line-height:1.1;margin:0;text-wrap:balance}
@@ -69,8 +70,9 @@
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="logo" href="../" aria-label="CartaX, página inicial"><span>Carta</span>X<small>Vê o erro</small></a>
-  <span class="selo">Protótipo</span>
+  <a class="logo" id="logo" href="../" aria-label="CartaX, página inicial"><span>Carta</span>X<small>Vê o erro</small></a>
+  <span class="selo" id="selo">Protótipo</span>
+  <a class="voltar" id="voltar" href="../experimentar/" hidden>← Ver tudo</a>
 </div></header>
 
 <main id="main">
@@ -114,6 +116,7 @@
     </div>
     <div class="card" style="margin-top:16px">
       <button class="bt sec" type="button" id="outra">Ver outra variante</button>
+      <a class="bt sec" id="verTudo" href="../experimentar/" hidden style="margin-top:10px">Ver tudo</a>
       <p class="nota" style="margin:12px 0 0">A cena muda um pouco de cada vez (cores, distâncias, tempos), para se aprender a regra e não a imagem.</p>
     </div>
   </section>
@@ -355,6 +358,16 @@
   }
 
   /* ---------- Perguntas ---------- */
+  // Quem vem da página de experiência volta para lá, e a paragem fica marcada como feita.
+  const daExperiencia = new URLSearchParams(location.search).get("de") === "experimentar";
+  if (daExperiencia) {
+    document.getElementById("logo").href = "../experimentar/";
+    document.getElementById("selo").hidden = true;
+    document.getElementById("voltar").hidden = document.getElementById("verTudo").hidden = false;
+  }
+  function marcarFeito() {
+    try { const f = JSON.parse(localStorage.getItem("cartax.experiencia")) || []; if (!f.includes("erro")) localStorage.setItem("cartax.experiencia", JSON.stringify(f.concat("erro"))); } catch (e) { /* sem acesso */ }
+  }
   let semente = Number(new URLSearchParams(location.search).get("v")) || (1 + Math.floor(Math.random() * 20));
   let atual = 0, certas = 0, viu = false;
   const botao = document.getElementById("tocar");
@@ -393,7 +406,7 @@
     atual++;
     if (atual < SITUACAO.perguntas.length) return mostrarPergunta();
     document.getElementById("pergunta").hidden = true;
-    const fim = document.getElementById("fim"); fim.hidden = false;
+    const fim = document.getElementById("fim"); fim.hidden = false; marcarFeito();
     document.getElementById("resultado").textContent = certas === 2 ? "Acertaste as duas." : certas === 1 ? "Acertaste uma de duas." : "Não acertaste nenhuma, mas agora já sabes.";
     document.getElementById("regra").textContent = SITUACAO.regra;
     document.getElementById("exemplo").textContent = SITUACAO.exemplo;
@@ -403,7 +416,7 @@
   document.getElementById("verCerto").addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); tocar("certa"); });
   document.getElementById("outra").addEventListener("click", () => {
     semente = semente % 20 + 1;
-    history.replaceState(null, "", "?v=" + semente);
+    history.replaceState(null, "", "?" + (daExperiencia ? "de=experimentar&" : "") + "v=" + semente);
     iniciar(); window.scrollTo({ top: 0, behavior: "smooth" });
   });
   botao.addEventListener("click", () => {

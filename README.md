@@ -15,6 +15,14 @@ CartaX é um protótipo de uma app para quem está a tirar a carta de condução
 | **Ranking** | Comparação semanal com amigos (dados de exemplo). |
 | **Vê o erro** (`erro/`, protótipo à parte) | Uma situação animada (a entrada na rotunda) em que o condutor faz algo errado. O aluno escolhe o que estava errado e o que devia ter feito, entre 4 respostas, e no fim vê a versão certa. A cena muda um pouco de cada vez (`?v=1` a `?v=20`). |
 
+## Página de experiência
+
+Em [`/experimentar`](https://cartax.skyxlee.com/experimentar/) está a demonstração para mostrar às escolas: cinco perguntas, um mini-exame com as mesmas cinco, a rotunda, uma missão «Vê o perigo», o «Vê o erro», o painel da escola (com alunos inventados) e a revisão de uma pergunta. Não precisa de conta e não envia nada.
+
+- `experimentar/dados.js` é gerado do banco por `node experimentar/gerar.js`. A página só carrega as cinco perguntas. Se uma delas mudar no banco, voltar a gerar (`--verificar` diz se está atualizado).
+- `experimentar/volante.js` é o simulador da rotunda do protótipo, à parte.
+- `erro/?de=experimentar` mostra o caminho de volta para a experiência.
+
 ## Como experimentar
 
 É uma página HTML única, sem instalação nem servidor.
