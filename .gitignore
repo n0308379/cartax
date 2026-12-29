@@ -4,6 +4,7 @@
 Thumbs.db
 node_modules/
 !video/cartax-1min.mp4
+!video/experiencia.mp4
 
 # Revisões da folha (têm nomes de pessoas): não vão para o repositório
 *.csv
