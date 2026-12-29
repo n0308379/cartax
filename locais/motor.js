@@ -198,6 +198,7 @@ function pintarMapa(rot) {
   vias.forEach(([p, w, f]) => { c.lineCap = f; traco(c, p, w + .5, COR.lancil); }); traco(c, anel, 8.3, COR.lancil);
   vias.forEach(([p, w, f]) => { c.lineCap = f; traco(c, p, w, COR.estrada); });
   area(c, M.anel, COR.relva); traco(c, anel, 7.8, COR.estrada);
+  (L.manual.ilheus || []).forEach((p) => area(c, p, COR.passeio, COR.lancil, .3));
   const dentro = M.anel.map((p) => { const k = 1 - 3.9 / L.raio; return [L.cx + (p[0] - L.cx) * k, L.cy + (p[1] - L.cy) * k]; }); area(c, suavizar(dentro.concat([dentro[0]])), "#93B673", COR.lancil, .35);
   // eixo das ruas com dois sentidos, linhas de cedência e passadeiras
   c.lineCap = "butt"; c.setLineDash([2, 2.4]); M.ruas.filter((r) => r.principal && !r.um).forEach((r) => traco(c, suavizar(r.pontos), .16, COR.tinta)); c.setLineDash([]);

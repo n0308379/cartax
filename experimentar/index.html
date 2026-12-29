@@ -316,7 +316,7 @@
   function local() {
     const SITIO = "quinta-do-conde-liberdade", P = window.CartaXPercursos[SITIO];
     main.innerHTML = '<div class="estreito"><h1 tabindex="-1">Uma rotunda da Quinta do Conde</h1><div id="jogo"></div>'
-      + '<p class="nota">As ruas, os edifícios e os jardins vêm do OpenStreetMap. Os sinais, as passadeiras e o número de vias ainda vão ser confirmados no local.</p></div>';
+      + '<p class="nota">As ruas, os edifícios e os jardins vêm do OpenStreetMap. Os sinais e as passadeiras seguem fotografias da rua. A linha tracejada à entrada mostra onde parar, mesmo onde a pintura já se apagou. Se vir alguma diferença, diga-nos.</p></div>';
     parar = () => LOCAL.parar();
     LOCAL.montar($("jogo"), SITIO, (r) => {
       marcar("local");

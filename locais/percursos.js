@@ -1,5 +1,7 @@
 /* O que o mapa não traz: sinais, passadeiras, nomes a mostrar e percursos de cada local. Coordenadas em metros (ver locais/<id>.js).
-   "certeza" diz de onde vem cada coisa: "vista" (fotografias da rua, dezembro de 2026), "mapa" (OpenStreetMap) ou "confirmar" (por ver no local). */
+   "certeza" diz de onde vem cada coisa: "vista" (fotografias da rua, vistas em dezembro de 2026), "mapa" (OpenStreetMap) ou "confirmar" (por ver).
+   Uma só via larga, sem marcas no anel: confirmado pela Eunice a 29/12/2026, pelas mesmas fotografias. A linha de cedência desenhada à entrada é uma ajuda nossa:
+   na rua só se veem restos dela, do lado de Fernão Ferro. */
 window.CartaXPercursos = {
   "quinta-do-conde-liberdade": {
     nome: "Rotunda da Avenida da Liberdade",
@@ -22,18 +24,22 @@ window.CartaXPercursos = {
     passadeiras: [
       { id: "liberdade", certeza: "vista", peao: [[-5, -26], [8.8, -26]], zebra: [[[-3.2, -26], [1, -26]], [[2.9, -26], [7.1, -26]]] },
       { id: "aleixo", certeza: "vista", peao: [[-10.6, 21], [-3, 21.6]], zebra: [[[-9, 21.1], [-4.6, 21.5]]] },
-      { id: "poente", certeza: "confirmar", peao: [[-30.8, 7.8], [-31.6, -3.2]], zebra: [[[-31, 5.7], [-31.5, -1.1]]] },
+      { id: "poente", certeza: "vista", peao: [[-30.8, 7.8], [-31.6, -3.2]], zebra: [[[-31, 5.7], [-31.5, -1.1]]] },
     ],
+    // placas separadoras que o mapa não chega a mostrar
+    ilheus: [[[-18.2, -.8], [-18, 2.5], [-23, 1.4]]],
     sinais: [
       { certeza: "vista", x: 21, y: 9.6, tipos: ["rotunda", "cedencia"] },
-      { certeza: "confirmar", x: 12.6, y: -20.5, tipos: ["rotunda", "cedencia"] },
-      { certeza: "confirmar", x: -21.5, y: -6.6, tipos: ["rotunda", "cedencia"] },
-      { certeza: "confirmar", x: -12.4, y: 18.2, tipos: ["cedencia"] },
+      { certeza: "vista", x: 12.6, y: -20.5, tipos: ["rotunda", "cedencia"] },
+      { certeza: "vista", x: -21.5, y: -6.6, tipos: ["rotunda", "cedencia"] },
+      { certeza: "vista", x: -13, y: 24.4, tipos: ["passadeira"] },      // só se vê de costas, mas é quadrado
       { certeza: "vista", x: -2.4, y: 19.6, tipos: ["proibido"] },
-      { certeza: "vista", x: 25.6, y: -.2, tipos: ["contornar"] },
+      { certeza: "vista", x: 20.6, y: -1.1, tipos: ["contornar"] },
       { certeza: "vista", x: 10, y: -29.4, tipos: ["passadeira"] },
       { certeza: "vista", x: -6.4, y: -22.6, tipos: ["passadeira"] },
       { certeza: "vista", x: -27.4, y: 8.4, tipos: ["passadeira"] },
+      { certeza: "vista", x: -33.4, y: -3.8, tipos: ["passadeira"] },
+      { certeza: "vista", x: -19.6, y: .9, tipos: ["contornar"] },
     ],
     nomes: [
       { texto: "Av. da Liberdade", x: -.9, y: -42, ang: 90 },
