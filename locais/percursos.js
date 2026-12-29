@@ -34,7 +34,7 @@ window.CartaXPercursos = {
       { certeza: "vista", x: -21.5, y: -6.6, tipos: ["rotunda", "cedencia"] },
       { certeza: "vista", x: -13, y: 24.4, tipos: ["passadeira"] },      // só se vê de costas, mas é quadrado
       { certeza: "vista", x: -2.4, y: 19.6, tipos: ["proibido"] },
-      { certeza: "vista", x: 20.6, y: -1.1, tipos: ["contornar"] },
+      { certeza: "vista", x: 20.5, y: -.3, tipos: ["contornar"] },
       { certeza: "vista", x: 10, y: -29.4, tipos: ["passadeira"] },
       { certeza: "vista", x: -6.4, y: -22.6, tipos: ["passadeira"] },
       { certeza: "vista", x: -27.4, y: 8.4, tipos: ["passadeira"] },
