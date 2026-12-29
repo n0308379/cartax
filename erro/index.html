@@ -72,7 +72,7 @@
 <header class="top"><div class="top-in">
   <a class="logo" id="logo" href="../" aria-label="CartaX, página inicial"><span>Carta</span>X<small>Vê o erro</small></a>
   <span class="selo" id="selo">Protótipo</span>
-  <a class="voltar" id="voltar" href="../experimentar/" hidden>← Ver tudo</a>
+  <a class="voltar" id="voltar" href="../" hidden>← Ver tudo</a>
 </div></header>
 
 <main id="main">
@@ -116,7 +116,7 @@
     </div>
     <div class="card" style="margin-top:16px">
       <button class="bt sec" type="button" id="outra">Ver outra variante</button>
-      <a class="bt sec" id="verTudo" href="../experimentar/" hidden style="margin-top:10px">Ver tudo</a>
+      <a class="bt sec" id="verTudo" href="../" hidden style="margin-top:10px">Ver tudo</a>
       <p class="nota" style="margin:12px 0 0">A cena muda um pouco de cada vez (cores, distâncias, tempos), para se aprender a regra e não a imagem.</p>
     </div>
   </section>
@@ -361,7 +361,7 @@
   // Quem vem da página de experiência volta para lá, e a paragem fica marcada como feita.
   const daExperiencia = new URLSearchParams(location.search).get("de") === "experimentar";
   if (daExperiencia) {
-    document.getElementById("logo").href = "../experimentar/";
+    document.getElementById("logo").href = "../";
     document.getElementById("selo").hidden = true;
     document.getElementById("voltar").hidden = document.getElementById("verTudo").hidden = false;
   }

@@ -60,7 +60,7 @@ node supabase/tests/links.test.js      # 38 testes: links pessoais de revisão e
 7. Para testar instrutores e alunos de escola antes do backoffice: `supabase/dev/escola_de_teste.sql` (só no cartax-dev).
 8. Revisão (passo 2): correr `supabase/migrations/0003_revisao.sql` e depois as 4 partes `supabase/dados/perguntas_base_1.sql` a `_4.sql` (as 200 perguntas, em revisão). As partes podem correr-se de novo sem duplicar. Quando as perguntas mudarem no site, gerar de novo com `node supabase/dados/gerar_perguntas.js`.
 9. Percurso (passo 3): correr `supabase/migrations/0004_percurso.sql`. O percurso só mostra perguntas publicadas: no cartax-dev, aprova algumas na revisão com a conta de instrutora (com a licença confirmada) para as ver no percurso com uma conta de aluno.
-10. Escolas, correções, treino e dados: correr, pela ordem, `0005_escolas.sql`, `0006_correcoes.sql`, `0007_treino.sql`, `0008_conta.sql` e `0009_links_de_revisao.sql`.
+10. Escolas, correções, treino e dados: correr, pela ordem, `0005_escolas.sql`, `0006_correcoes.sql`, `0007_treino.sql`, `0008_conta.sql` e `0009_links_de_revisao.sql`. A `0010_opinioes.sql` (opiniões da página principal) só depende da 0001 e da 0002 e pode correr em qualquer altura.
 11. Tornar a tua conta administradora da plataforma (uma vez, no SQL Editor; trocar o email):
     `update profiles set papel_plataforma = 'admin' where id = (select id from auth.users where email = 'O_TEU_EMAIL');`
     Ao entrar, a app pede a verificação em dois passos e mostra «Plataforma CartaX» com Escolas, Revisões e Correções.
