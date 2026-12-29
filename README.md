@@ -22,7 +22,7 @@ A página principal ([cartax.skyxlee.com](https://cartax.skyxlee.com/), `index.h
 - `experimentar/dados.js` é gerado do banco por `node experimentar/gerar.js`. A página só carrega as cinco perguntas. Se uma delas mudar no banco, voltar a gerar (`--verificar` diz se está atualizado).
 - `experimentar/volante.js` é o simulador da rotunda do protótipo, à parte. O endereço antigo `/experimentar/` leva à página principal e mantém o ecrã pedido (por exemplo `/experimentar/#local`).
 - `erro/?de=experimentar` mostra o caminho de volta para a página principal.
-- `video/experiencia.mp4` é filmado pela própria página: `node video/filmar.js` (e `--amostra pasta` para ver imagens antes). Voltar a filmar quando os ecrãs mudarem.
+- `video/experiencia.mp4` é filmado pela própria página: `node video/filmar.js` (e `--amostra pasta` para ver imagens antes). Voltar a filmar quando os ecrãs mudarem. Com `--vertical pasta` faz as versões ao alto, para o estado do WhatsApp (28 s) e os Shorts do YouTube (56 s).
 - **Opiniões** (`/#opiniao`, que se pode partilhar): gravam na tabela `opinioes` do Supabase pela função `enviar_opiniao` (migração `0010_opinioes.sql`, que só depende da 0001 e da 0002). Enquanto a migração não correr, ou se a ligação falhar, a página propõe o envio por email. Para as ler: Supabase → Table Editor → `opinioes`.
 
 O protótipo original passou para [`/prototipo`](https://cartax.skyxlee.com/prototipo/). Tal como a simulação do exame (`/exame`) e a ficha das 200 perguntas (`/cenas/ficha.html`), continua aberto a quem tiver o endereço, mas a página principal não aponta para lá e pede-se aos motores de busca que não o mostrem.
